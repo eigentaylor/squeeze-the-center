@@ -1,6 +1,6 @@
 # Squeeze the Center
 
-A 2-player variant of [*Squeezed!*](https://electorama.com/2026/squeezed/) by Rob Lanphier, about the center squeeze in instant runoff voting.
+A 2-player variant of [*Squeezed!*](https://electorama.com/2026/squeezed/) by Rob Lanphier, about the center squeeze in ranked-choice voting (instant runoff voting).
 
 ## Setup
 

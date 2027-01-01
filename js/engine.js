@@ -7,7 +7,7 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;
 // Type 4 is a joker: its owner picks a type 0..3 when playing it. jk[i] marks board voters that are jokers.
 function fullDeck(K,J){const d=[];for(let c=0;c<2;c++)for(let i=0;i<26;i++)d.push(2*c+(i<K?1:0));for(let i=0;i<(J||0);i++)d.push(4);return d;}
 // phys[i] is the real card under voter i; a free campaign changes the voter but not the card.
-// Instant runoff. Winner: 0 Black, 1 Red, 2 Royalty.
+// Ranked-choice voting (instant runoff voting). Winner: 0 Black, 1 Red, 2 Royalty.
 function tally(cards,tie,deck,lateUsed){
   const f=[0,0,0];let b=0,r=0;
   for(const t of cards){f[roy(t)?2:col(t)]++;col(t)?r++:b++;}

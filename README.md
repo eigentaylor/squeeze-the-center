@@ -1,6 +1,6 @@
 # Squeeze the Center
 
-A two-player card game about the center squeeze in instant runoff voting. It is a variant of [*Squeezed!*](https://electorama.com/2026/squeezed/) by **Rob Lanphier**, who created the original game.
+A two-player card game about the center squeeze in ranked-choice voting (instant runoff voting). It is a variant of [*Squeezed!*](https://electorama.com/2026/squeezed/) by **Rob Lanphier**, who created the original game.
 
 **[Play it here](https://eigentaylor.github.io/squeeze-the-center/)**
 

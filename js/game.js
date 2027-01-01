@@ -418,7 +418,7 @@ function backfire(board,{w,l}){
     {ballots:after,where:after.map(first),switched,gone:l,head:`One ${L} voter moves ${W} to first place`,
       text:`Nobody else changes. ${W} now has ${now[w]} first choices, which is more than before. But ${L} is down to ${now[l]}, so ${L} is eliminated instead of Royalty.`},
     {ballots:after,where:after.map(t=>first(t)===l?2:first(t)),switched,late:new Set([...after.keys()].filter(i=>first(after[i])===l||switched.has(i))),gone:l,won:2,head:`${W} loses`,
-      text:[`The other ${L} voters move to Royalty, which beats ${W} ${n-now[w]}–${now[w]}. ${W} won before, and lost only because a voter ranked it higher. How chaotic! This is called a monotonicity failure, and Ranked-choice voting is one of only a few voting systems that can exhibit this problem. `,link('Approval voting','https://www.equalvote.org/approval'),', most ',link('Condorcet methods','https://www.equalvote.org/ranked_robin'),', and even Choose-one voting do not suffer from this issue.']}];
+      text:[`The other ${L} voters move to Royalty, which beats ${W} ${n-now[w]}–${now[w]}. ${W} won before, and lost only because a voter ranked it higher. How chaotic! This is called a monotonicity failure, and ranked-choice voting is one of only a few voting systems that can exhibit this problem. `,link('Approval voting','https://www.equalvote.org/approval'),', most ',link('Condorcet methods','https://www.equalvote.org/ranked_robin'),', and even choose-one voting do not suffer from this issue.']}];
 }
 let lesson=null,lessonAt=0;
 function openLesson(title,steps){

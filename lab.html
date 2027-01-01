@@ -4,7 +4,7 @@
      SPDX-License-Identifier: AGPL-3.0-or-later. Keep the credit to Rob Lanphier: see README.md. -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Center Squeeze Lab</title>
-<meta name="claude:search" content="A dark-mode card game prototype about the center squeeze in instant runoff voting. Play against an AI or both sides yourself, change the rules, and run batches of simulated games to see balance statistics.">
+<meta name="claude:search" content="A dark-mode card game prototype about the center squeeze in ranked-choice voting (instant runoff voting). Play against an AI or both sides yourself, change the rules, and run batches of simulated games to see balance statistics.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ebe2f6'/%3E%3Cpath d='M5 24 4 10l7 5 5-9 5 9 7-5-1 14z' fill='%236a45a0'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:dark}
@@ -26,7 +26,7 @@ td,th{border-bottom:1px solid #292e33;padding:.25rem .4rem;text-align:right}td:f
 </style></head><body><main>
 <h1>Center Squeeze Lab</h1>
 <p><small>Test rule changes and run simulations. <a href="index.html">Play the game</a></small></p>
-<small>A ★ joker becomes any voter you choose when you play it, and stays that way. Black ♠♣ and Red ♥♦ are the sides. Royalty (purple cards) is the center: a royal votes Royalty, then its suit color. Number cards vote their color, then Royalty. The winner is decided by instant runoff.</small>
+<small>A ★ joker becomes any voter you choose when you play it, and stays that way. Black ♠♣ and Red ♥♦ are the sides. Royalty (purple cards) is the center: a royal votes Royalty, then its suit color. Number cards vote their color, then Royalty. The winner is decided by ranked-choice voting (instant runoff voting).</small>
 <section><h2>Rules</h2>
 <label>Voters <select id="N"><option>5</option><option>7</option><option selected>9</option></select></label>
 <label>Shared cards <select id="S"><option selected>1</option><option>3</option></select></label>
