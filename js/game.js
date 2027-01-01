@@ -203,15 +203,16 @@ function countLanes(){
 }
 function renderBoard(legal){
   if(stage!==null&&stage>=FIRST)return $('board').replaceChildren(countLanes());
-  const use=mode==='camp'&&chosen!==null?g.hands[YOU][chosen]:null;
+  const use=chosen===null?null:g.hands[YOU][chosen];
   const groups=LINE.map(kind=>{
     const group=el('div','group');
     g.board.forEach((t,i)=>{
       if(t!==kind)return;
-      const covers=use===null?[]:legal.filter(m=>m.camp&&m.t===t&&m.use===use);
+      const covers=mode==='camp'?campaigns(legal,use,t):[];
+      // Once you have picked a card that can only do one thing here, this is the last click. Otherwise it narrows the choices.
       const e=voter(i,covers.length?()=>{
-        if(covers.length===1)return act({...covers[0],at:i});
-        covering=i;render();
+        if(use!==null&&covers.length===1)return act({...covers[0],at:i});
+        covering=covering===i?null:i;render();
       }:null);
       if(covers.length){e.classList.add('cover');e.setAttribute('aria-label',`Campaign: cover ${e.getAttribute('aria-label')}`);}
       if(covering===i)e.classList.add('selected');
@@ -328,13 +329,19 @@ function renderHand(yours,legal){
   $('hint').textContent=yours?hintFor(hand):done&&champion()<0?'You keep these cards for the next district.':'';
   $('actions').replaceChildren(...yours?actionsFor(hand,legal,canCamp):[]);
 }
+// The campaigns that use this card on this type of voter. Either can be null, for any.
+// With no card picked, a joker is offered only for what your other cards can't do.
+function campaigns(legal,use,t){
+  const all=legal.filter(m=>m.camp&&(t===null||m.t===t));
+  return all.filter(m=>use===null?m.use!==4||!all.some(x=>x.use!==4&&x.t===m.t&&x.to===m.to):m.use===use);
+}
 function hintFor(hand){
   const card=chosen===null?null:nameOf(hand[chosen]);
   if(mode==='rebuild')return'Click the cards to discard. The AI gets this seat, and you draw back to 6.';
   if(mode==='place')return'What does your joker become?';
   if(mode==='swap')return card?`Swap your ${card} for a new card?`:'Click the card you want to swap.';
-  if(mode==='camp')return covering!==null?`Cover the ${nameOf(g.board[covering])} voter with your joker. What does it become?`:
-    card?`Click an outlined voter to cover it with your ${card}.`:'Click the card you want to campaign with.';
+  if(mode==='camp')return covering!==null?`What should the ${nameOf(g.board[covering])} voter become?`:
+    card?`Choose what to do with your ${card}, or click an outlined voter.`:'Choose a campaign. You can also click a card or an outlined voter to narrow these down.';
   return card?`You picked your ${card}. Choose what to do with it.`:'Click a card, then choose what to do with it.';
 }
 // A button that says what it does. Without run, it is unavailable.
@@ -351,8 +358,9 @@ function actionsFor(hand,legal,canCamp){
   if(mode==='rebuild')return[button(`Give up the seat and discard ${discarding.size}`,()=>rebuild(YOU,[...discarding]),'main'),cancel];
   if(mode==='place')return[...LINE.map(as=>button(KINDS[as],()=>act({t:4,as,swap:false}),'main')),cancel];
   if(mode==='swap'){const b=button('Swap it',swap,'main');b.disabled=t===null;return[b,cancel];}
-  if(mode==='camp')return covering===null?[cancel]:
-    [...legal.filter(m=>m.camp&&m.t===g.board[covering]&&m.use===4).map(m=>button(KINDS[m.to],()=>act({...m,at:covering}),'main')),cancel];
+  if(mode==='camp')return[...campaigns(legal,t,covering===null?null:g.board[covering])
+    .sort((a,b)=>LINE.indexOf(a.t)-LINE.indexOf(b.t)||LINE.indexOf(a.to)-LINE.indexOf(b.to))
+    .map(m=>action(`${KINDS[m.t]} → ${KINDS[m.to]}`,`Cover ${covering===null?'a':'this'} ${nameOf(m.t)} voter with your ${nameOf(m.use)}.`,()=>act({...m,at:covering}))),cancel];
   const campable=t===null?legal.some(m=>m.camp):canCamp(t);
   return[
     action('Place',t===null?'Add a voter to the district. Click a card first.':t===4?'Add your joker to the district as any voter.':`Add your ${nameOf(t)} to the district.`,
@@ -372,10 +380,12 @@ function lessonButtons(board){
   const x=squeezeLessons(board);
   if(!x)return[];
   const W=SIDES[x.w],out=[action('Why did Royalty lose?',`See its hidden support, and how ${midText(people(x.swing,x.l))} could have changed the winner.`,()=>openLesson('Why did Royalty lose?',hiddenSupport(board,x)))];
-  if(x.backfire)out.push(action(`How a vote for ${W} can hurt ${W}`,`See ${W} lose this election by gaining a first choice.`,()=>openLesson(`How a vote for ${W} can hurt ${W}`,backfire(board,x))));
+  if(x.backfire)out.push(action(`How a vote for ${W} can hurt ${W}`,`See how ${W} can lose this election by getting more votes.`,()=>openLesson(`How a vote for ${W} can hurt ${W}`,backfire(board,x))));
   return out;
 }
+const source=()=>{const a=el('a','','FairVote');a.href='https://fairvote.org/ranked-choice-voting-faq/?section=in-a-ranked-choice-voting-election-should-i-vote-for-the-most-electable-candidate-or-the-candidate-i-really-want';a.target='_blank';a.rel='noopener';return a;};
 // Each step is a scene for lanes(), with a heading and text. ballots are the voters, and switched marks those who changed.
+// mark is the voters to outline, if not the ones that just moved.
 function hiddenSupport(board,{w,l,swing}){
   const{f,fin}=tally(board,'royal'),n=board.length,W=SIDES[w],L=SIDES[l],after=switchVoters(board,2*l,2*l+1,swing);
   const switched=new Set([...board.keys()].filter(i=>board[i]!==after[i])),left=f[l]-swing;
@@ -386,6 +396,9 @@ function hiddenSupport(board,{w,l,swing}){
       text:`Ranked-choice voting only looks at your top choice in each round. ${f[2]===f[l]?`Royalty tied for the fewest, with ${f[2]} of ${n}`:`Just ${f[2]} of ${n} voters put Royalty first`}, so it was eliminated, and ${W} went on to beat ${L} ${fin[w]}–${fin[l]}. But look at the small symbols: all ${n-f[2]} other voters put Royalty second. Ranked-choice voting does not look at any other part of your ballot unless your top choice is eliminated.`},
     duel(w,`Royalty against ${W}`,`Leave ${L} out, and each voter goes to whichever of the two they prefer. Every ${L} voter prefers Royalty to ${W}, so Royalty wins ${n-f[w]}–${f[w]}.`),
     duel(l,`Royalty against ${L}`,`Royalty also beats ${L}, ${n-f[l]}–${f[l]}. A candidate who beats every rival one-on-one is called the Condorcet winner. Here that's Royalty, and it was the first one eliminated.`),
+    {ballots:board,where:board.map(col),late:new Set([...board.keys()].filter(i=>roy(board[i]))),mark:new Set([...board.keys()].filter(i=>board[i]===2*l)),
+      gone:2,won:w,head:`Why didn't the ${L} votes move?`,
+      text:['Advocates for ranked-choice voting promise that “If your first choice can’t win, your vote counts for your next choice.” (source: ',source(),`) But that didn't happen here! ${L} couldn't win, since it loses to both ${W} and Royalty. But the ${f[l]} outlined ballots never moved to their second choice, Royalty, which could have won. ${L} was still in the final round, so the count never looked at their second choices.`]},
     {ballots:after,where:after.map(first),switched,gone:l,head:`What if ${midText(people(swing,l))} had switched?`,
       text:`${W} is their last choice. Suppose they rank Royalty first, ahead of ${L}. Now ${L} has the fewest first choices, so ${L} is eliminated instead.`},
     {ballots:after,where:after.map(t=>first(t)===l?2:first(t)),switched,late:new Set([...after.keys()].filter(i=>first(after[i])===l||switched.has(i))),gone:l,won:2,head:'Royalty wins',
@@ -410,19 +423,19 @@ function openLesson(title,steps){
 }
 function showLesson(k){
   lessonAt=k;
-  const{ballots,switched=new Set(),late=switched,head,text}=lesson[k],scene=lesson[k];
+  const scene=lesson[k],{ballots,switched=new Set(),late=switched,mark=scene.late,head,text}=scene;
   const make=i=>{
     const e=card(ballots[i]);e.dataset.voter=i;
     if(switched.has(i)){
       e.classList.add('switched');e.append(el('span','badge','⇄'));
       // A voter who moved the rival color up still prefers their old favorite to Royalty.
       if(!roy(ballots[i])){const s=1-col(ballots[i]);e.querySelector('.second').replaceChildren('→ ',sign(s));e.setAttribute('aria-label',`Switched: votes ${SIDES[1-s]}, then ${SIDES[s]}`);}
-    }else if(scene.late&&late.has(i))e.classList.add('moved');
+    }else if(mark?.has(i))e.classList.add('moved');
     return e;
   };
   slide($('scene'),()=>$('scene').replaceChildren(lanes({...scene,late,make})),60);
   $('lessonstep').textContent=`${k+1} of ${lesson.length}`;
-  $('lessontext').replaceChildren(el('h3','',head),el('p','',text));
+  $('lessontext').replaceChildren(el('h3','',head),el('p','',...[text].flat()));
   $('lessonback').disabled=k===0;
   $('lessonnext').textContent=k===lesson.length-1?'Start over':'Next';
 }
