@@ -1,0 +1,59 @@
+// Squeeze the Center: engine tests. Copyright (C) 2026 eigentaylor. SPDX-License-Identifier: AGPL-3.0-or-later.
+// Run with: node --test
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+vm.runInThisContext(fs.readFileSync(path.join(__dirname,'../js/engine.js'),'utf8'));
+const CFG={N:9,S:1,H:6,K:8,J:2,W:1,C:1,cs:'discard',order:'snake',mode:'turns',tie:'royal'};
+const B=0,RB=1,R=2,RR=3,many=(...pairs)=>pairs.flatMap(([t,n])=>Array(n).fill(t));
+const cards=g=>[...g.deck,...g.phys,...g.hands.flat(),...g.gone.flat(),...g.out].sort().join('');
+
+test('counting follows the rules',()=>{
+  const w=(...p)=>{const r=tally(many(...p),'royal');return[r.w,r.out];};
+  assert.deepEqual(w([B,5],[RR,4]),[0,null]);           // majority
+  assert.deepEqual(w([B,4],[R,3],[RR,2]),[1,2]);        // squeeze: red royals decide
+  assert.deepEqual(w([B,3],[R,3],[RB,2],[RR,1]),[0,2]); // three-way tie: Royalty goes out
+  assert.deepEqual(w([B,4],[R,2],[RR,3]),[2,1]);        // Red goes out, so Royalty wins
+  assert.deepEqual(w([RB,5],[R,4]),[2,null]);
+});
+test('every full district has one clear winner, and a squeezed Royalty beats both colors',()=>{
+  for(let b=0;b<=9;b++)for(let rb=0;b+rb<=9;rb++)for(let r=0;b+rb+r<=9;r++){
+    const c=many([B,b],[RB,rb],[R,r],[RR,9-b-rb-r]),res=tally(c,'royal');
+    assert.equal(winners(c,'royal'),1<<res.w);
+    if(res.out===2){assert.ok(res.f[0]<=4&&res.f[1]<=4);assert.equal(res.w,b+rb>4?0:1);}
+  }
+});
+test('turns go A BB AA BB AA B',()=>{
+  const g={cfg:CFG,first:0};
+  assert.equal([0,1,2,3,4,5,6,7].map(p=>turnAt(g,p)).join(''),'01100110');
+});
+test('a campaign can target one voter, and discards it',()=>{
+  const g=newGame(CFG,0);
+  g.board=[B,B];g.phys=[4,B];g.jk=[true,false];g.hands[0]=[RB];
+  const copy=clone(g);
+  apply(copy,{t:B,to:RB,use:RB,camp:true});
+  assert.deepEqual(copy.board,[B,RB]);              // an ordinary voter goes before a joker
+  apply(g,{t:B,to:RB,use:RB,camp:true,at:0});
+  assert.deepEqual([g.board,g.jk,g.out],[[RB,B],[false,false],[4]]);
+});
+test('random matches never lose or duplicate a card',()=>{
+  const all=fullDeck(CFG.K,CFG.J).sort().join('');
+  for(let m=0;m<100;m++){
+    let g=newGame(CFG,m%2);
+    for(let d=0;d<12;d++){
+      while(!over(g)){const ms=moves(g);assert.ok(ms.length);apply(g,ms[Math.random()*ms.length|0]);assert.equal(cards(g),all);}
+      g=nextGame(g,(m+d)%2);assert.equal(cards(g),all);
+      assert.deepEqual(g.hands.map(h=>h.length),[6,6]);
+    }
+  }
+});
+test('the match AI plays legal moves and rebuilds only when a seat is not fatal',()=>{
+  let rebuilds=0;
+  for(let m=0;m<25;m++){
+    const score=[m%3,(m>>1)%3,(m>>2)%3],g=newGame(CFG,m%2);
+    while(!over(g)){
+      const p=g.turn,mv=matchMove(g,'mc',20,{target:3,score,competing:true});
+      assert.deepEqual([LAM,DRAW],[0,0]);
+      if(mv.rebuild){rebuilds++;assert.ok(score[1-p]+1<3);assert.ok(mv.rebuild.every(i=>i<g.hands[p].length));break;}
+      assert.ok(moves(g).some(x=>JSON.stringify(x)===JSON.stringify(mv)));apply(g,mv);
+    }
+  }
+});

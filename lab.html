@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<!-- Center Squeeze Lab, part of Squeeze the Center. Copyright (C) 2026 eigentaylor.
+     A variant of Squeezed!, copyright (C) 2026 Rob Lanphier (https://electorama.com/2026/squeezed/).
+     SPDX-License-Identifier: AGPL-3.0-or-later. Keep the credit to Rob Lanphier: see README.md. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Center Squeeze Lab</title>
+<meta name="claude:search" content="A dark-mode card game prototype about the center squeeze in instant runoff voting. Play against an AI or both sides yourself, change the rules, and run batches of simulated games to see balance statistics.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ebe2f6'/%3E%3Cpath d='M5 24 4 10l7 5 5-9 5 9 7-5-1 14z' fill='%236a45a0'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark}
+[hidden]{display:none!important}
+body{margin:0;background:#101214;color:#cfd3d6;font:15px/1.5 system-ui,sans-serif}
+main{max-width:52rem;margin:0 auto;padding:1rem}
+h1{font-size:1.4rem;margin:.2rem 0}h2{font-size:1.05rem;margin:0 0 .5rem}
+section{background:#171a1d;border:1px solid #292e33;border-radius:10px;padding:.8rem 1rem;margin:.8rem 0}
+label{display:inline-block;margin:0 .8rem .5rem 0;font-size:.85rem}
+select,button{font:inherit;background:#22272b;color:#dde1e4;border:1px solid #3a4148;border-radius:7px;padding:.25rem .5rem}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:.4rem;min-height:3.6rem;align-items:center;margin:.3rem 0}
+.card{min-width:3rem;height:3.5rem;display:grid;place-items:center;border-radius:7px;border:2px solid #4a5258;background:#1f2326;font-weight:700;padding:0 .2rem}
+.c0{color:#c4cbd1}.c1{color:#e0787c}.roy{border-color:#8d76b8;background:#251f31}
+table{border-collapse:collapse;width:100%;font-size:.85rem;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid #292e33;padding:.25rem .4rem;text-align:right}td:first-child,th:first-child{text-align:left}
+.scroll{overflow-x:auto}.group{display:flex;flex-wrap:wrap;gap:.4rem}#board{column-gap:.9rem}
+@media(max-width:36rem){#board .group{flex-basis:100%}}small{color:#8d969d}a{color:#a9b9e8}
+</style></head><body><main>
+<h1>Center Squeeze Lab</h1>
+<p><small>Test rule changes and run simulations. <a href="index.html">Play the game</a></small></p>
+<small>A ★ joker becomes any voter you choose when you play it, and stays that way. Black ♠♣ and Red ♥♦ are the sides. Royalty (purple cards) is the center: a royal votes Royalty, then its suit color. Number cards vote their color, then Royalty. The winner is decided by instant runoff.</small>
+<section><h2>Rules</h2>
+<label>Voters <select id="N"><option>5</option><option>7</option><option selected>9</option></select></label>
+<label>Shared cards <select id="S"><option selected>1</option><option>3</option></select></label>
+<label>Hand size <select id="H"><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></label>
+<label>Royals <select id="K"><option value="6">J Q K</option><option value="8" selected>+ Aces</option><option value="10">+ Aces, 10s</option></select></label>
+<label>Play <select id="mode"><option value="turns">one card at a time</option><option value="simul">all at once</option></select></label>
+<label>Jokers <select id="J"><option>0</option><option selected>2</option><option>4</option></select></label>
+<label>Swaps per player <select id="W"><option>0</option><option selected>1</option><option>2</option></select></label>
+<label>Campaigns per player <select id="C"><option>0</option><option selected>1</option><option>2</option></select></label>
+<label>A campaign needs <select id="cs"><option value="discard" selected>a card (old voter discarded)</option><option value="return">a card (old voter to your hand)</option><option value="free">no card</option></select></label>
+<label>Turn order <select id="order"><option value="alt">alternate</option><option value="snake" selected>snake (ABBA)</option></select></label>
+<label>Ties <select id="tie"><option value="royal">Royalty loses ties</option><option value="late">late ballot</option></select></label>
+</section>
+<section><h2>Play</h2>
+<label>Match <select id="M"><option value="0">single districts (fresh deal)</option><option value="2">first to 2</option><option value="3" selected>first to 3, hands carry over</option><option value="4">first to 4</option><option value="5">first to 5</option></select></label>
+<label><input type="checkbox" id="rc" checked> Royalty competes (match)</label>
+<label>Opponent <select id="opp"><option value="mc">strong AI</option><option value="greedy">simple AI</option><option value="random">random</option><option value="self">me (solitaire)</option></select></label>
+<label><input type="checkbox" id="peek"> show other hand</label>
+<label><input type="checkbox" id="coach"> coach (debug)</label>
+<button id="new">Next district</button> <button id="reset">New match</button> <span id="score"></span>
+<div id="status" aria-live="polite"></div>
+<small>Other hand</small><div class="row" id="other"></div>
+<small>District (gold outline: changed by the last opponent turns)</small><div class="row" id="board"></div>
+<div id="count"></div>
+<small id="who">Your hand</small><div class="row" id="hand"></div>
+<button id="swap">Swap a card instead</button> <button id="camp">Campaign instead</button> <button id="go" hidden>Hold election</button> <button id="rebuild">Rebuild the party</button> <button id="confirm" hidden></button>
+<div id="campaign" class="row" hidden></div>
+<div id="advice" aria-live="polite" hidden></div>
+<small>What happened, newest first</small><ol id="log" reversed aria-live="polite"></ol>
+</section>
+<section><h2>Simulate</h2>
+<label>Player A <select id="a"><option value="mc">strong AI</option><option value="greedy">simple AI</option><option value="random">random</option></select></label>
+<label>Player B <select id="b"><option value="mc">strong AI</option><option value="greedy">simple AI</option><option value="random">random</option></select></label>
+<label>Districts <select id="n"><option>500</option><option selected>2000</option><option>10000</option></select></label>
+<button id="run">Run with current rules</button>
+<div class="scroll"><table><thead><tr><th>Rules (A v B)</th><th>Games</th><th>A wins</th><th>B wins</th><th>Royalty</th><th>Squeeze</th><th>1st mover</th><th>2nd mover</th><th>Deal alone decides</th></tr></thead><tbody id="out"></tbody></table></div>
+<small>A and B take turns moving first, with random colors. Each district is a fresh deal. "Deal alone decides" is the share of deals where no sequence of moves could change the winner.</small>
+<p><small>The simple and random AIs never swap or campaign. The strong AI samples possible hidden hands and plays them out; it is good but not optimal.</small></p>
+<p><small>With a real deck: ♛ cards are the royals, and only color and royal or not matter. A campaign moves one placed voter one step along Red, ♛ red, ♛ black, Black. If it needs a card, lay that card (or a joker) from your hand over the voter. If it needs no card, turn the voter sideways or mark it with a coin.</small></p>
+</section>
+<footer><small>Part of <a href="index.html">Squeeze the Center</a> © 2026 eigentaylor, a modified version of <a href="https://electorama.com/2026/squeezed/">Squeezed!</a> © 2026 Rob Lanphier. Free software with no warranty, under the <a href="LICENSE">GNU AGPL, version 3 or later</a>. <a href="https://github.com/eigentaylor/squeeze-the-center">Source code</a></small></footer>
+</main>
+<script src="js/engine.js"></script>
+<script src="js/coach.js"></script>
+<script>
+const $=id=>document.getElementById(id),NAMES=['Black','Red','Royalty'];
+let rebuilding=null,marks=new Set(),history=[],joking=false,matches=0,g,swapping=false,picked=[],done=false,result=null,score=[0,0,0],campaigning=false;
+function config(){
+  const c={J:+$('J').value,N:+$('N').value,S:+$('S').value,H:+$('H').value,K:+$('K').value,W:+$('W').value,C:+$('C').value,cs:$('cs').value,order:$('order').value,mode:$('mode').value,tie:$('tie').value};
+  if(c.H<need(c)){c.H=need(c);$('H').value=c.H;}
+  if(c.mode==='simul')c.W=c.C=c.J=0;
+  return c;
+}
+const self=()=>$('opp').value==='self';
+const label=t=>t===4?'★':(roy(t)?'♛':'')+(col(t)?'♥':'♠');
+function cardEl(t,click){
+  const e=document.createElement(click?'button':'div');e.className='card c'+(t===4?0:col(t))+(t<4&&roy(t)?' roy':'');
+  e.textContent=label(t);e.title=t===4?'Joker':(col(t)?'Red':'Black')+(roy(t)?' royal':' voter');if(click)e.onclick=click;return e;
+}
+function fill(id,cards,click){$(id).replaceChildren(...cards.map((t,i)=>cardEl(t,click&&(()=>click(t,i)))));}
+const target=()=>+$('M').value;
+const competing=()=>target()&&$('rc').checked;
+const champion=()=>!target()?-1:competing()&&score[2]>=target()?2:score.slice(0,2).findIndex(x=>x>=target());
+function start(){
+  const districts=score.reduce((a,b)=>a+b),first=(districts+matches)%2;
+  g=target()&&g&&done&&districts?nextGame(g,first):newGame(config(),first);
+  swapping=joking=false;rebuilding=null;picked=[];done=false;result=null;campaigning=false;coachKey='';marks=new Set();history=[];render();step();
+}
+function reset(){score=[0,0,0];matches++;g=null;start();}
+const seat=q=>self()?'Player '+(q+1):q?'AI':'You';
+// Applies a move, records it in words, and marks the voters it changed.
+function act(mv){
+  const q=g.turn,who=seat(q),before=g.board.slice();
+  apply(g,mv);
+  let text;
+  if(mv.swap)text=`${who} swapped: discarded a card and drew a new one (no voter placed).`;
+  else if(mv.camp)text=`${who} campaigned: moved a ${SHORT[mv.t]} voter to ${SHORT[mv.to]}`+(needsCard(g.cfg)?`, using ${mv.use===4?'a joker':'that card'}.`:'.');
+  else text=`${who} placed ${mv.t===4?'a joker as '+SHORT[mv.as]:SHORT[mv.t]}.`;
+  history.unshift(text);
+  if(!self()&&q===0)marks=new Set();
+  else{if(self())marks=new Set();g.board.forEach((t,i)=>{if(t!==before[i])marks.add(i);});}
+}
+function human(){return self()?g.turn:0;}
+function step(){
+  if(done)return;
+  if(over(g))return finish();
+  if(g.cfg.mode==='turns'&&!self()&&g.turn===1){const game=g;setTimeout(()=>{if(game!==g||done)return;aiTurn();render();step();},900);}
+}
+function aiTurn(){
+  const mv=matchMove(g,$('opp').value,300,{target:target(),score,competing:competing()});
+  mv.rebuild?concede(1,mv.rebuild):act(mv);
+}
+// Player q gives up the seat and discards the chosen cards; the next district refills the hand.
+function concede(q,idx){
+  const h=g.hands[q];g.out.push(...idx.map(i=>h[i]));g.hands[q]=h.filter((t,i)=>!idx.includes(i));
+  result={w:g.color[1-q],quit:q};done=true;score[1-q]++;rebuilding=null;swapping=campaigning=joking=false;
+  history.unshift(`${seat(q)} rebuilt the party: conceded the seat and discarded ${idx.length} card${idx.length===1?'':'s'}.`);
+  render();
+}
+$('rebuild').onclick=()=>{rebuilding=rebuilding?null:new Set();swapping=campaigning=joking=false;render();};
+$('confirm').onclick=()=>concede(g.turn,[...rebuilding]);
+function finish(){result=tally(g.board,g.cfg.tie,g.deck);done=true;score[result.w===2?2:g.color.indexOf(result.w)]++;render();}
+function play(t,i){
+  if(done)return;
+  if(rebuilding){rebuilding.has(i)?rebuilding.delete(i):rebuilding.add(i);return render();}
+  if(g.cfg.mode==='simul'){
+    const k=need(g.cfg);picked.includes(i)?picked=picked.filter(x=>x!==i):picked.length<k&&picked.push(i);return render();
+  }
+  if(!self()&&g.turn!==0)return;
+  if(t===4&&!swapping){joking=!joking;campaigning=false;return render();}
+  act({t,swap:swapping});swapping=campaigning=joking=false;render();step();
+}
+$('go').onclick=()=>{
+  const p=g.simP||0,mine=picked.map(i=>g.hands[p][i]);
+  if(self()&&!p){g.simFirst=mine;g.simP=1;picked=[];return render();}
+  const theirs=self()?g.simFirst:chooseSet(g,1,$('opp').value,300);
+  [mine,theirs].forEach((set,q)=>set.forEach(t=>{g.hands[q].splice(g.hands[q].indexOf(t),1);g.board.push(t);g.phys.push(t);g.jk.push(false);}));
+  history.unshift(`${seat(1)} played ${theirs.map(t=>SHORT[t]).join(' ')}.`);picked=[];finish();
+};
+function render(){
+  const simul=g.cfg.mode==='simul',p=simul?(g.simP||0):human();
+  $('score').textContent=`${self()?'Player 1':'You'} ${score[0]} · ${self()?'Player 2':'AI'} ${score[1]} · Royalty ${score[2]}`;
+  const side=q=>NAMES[g.color[q]];
+  let msg=`${self()?'Player '+(p+1):'You are'} ${self()?'plays ':''}${side(p)}. `;
+  if(done&&result.quit!==undefined)msg=`${seat(result.quit)} rebuilt the party. ${seat(1-result.quit)} scored the seat.`;
+  else if(done)msg=`${NAMES[result.w]} wins${result.out===2?' by center squeeze':''}. ${result.w===2?'':(g.color.indexOf(result.w)===0?(self()?'Player 1':'You'):(self()?'Player 2':'The AI'))+' scored.'}`;
+  else if(simul)msg+=`Pick ${need(g.cfg)} cards.`;
+  else if(!self()&&g.turn===1)msg+='AI is thinking…';
+  else if(rebuilding)msg+='Rebuild: click the cards to discard, then confirm. Your opponent gets this seat.';
+  else msg+=swapping?'Click a card to discard and draw.':`Place a card (${g.cfg.N-g.board.length} left).`;
+  const champ=champion();
+  if(champ===2)msg+=' Royalty reached the target: you both lose the match!';
+  else if(champ>=0)msg+=` ${champ===0&&!self()?'You win':seat(champ)+' wins'} the match!`;
+  $('status').textContent=msg;
+  $('new').textContent=target()?'Next district':'New district';
+  $('new').disabled=!!target()&&(!done||champ>=0);
+  $('reset').textContent=target()?'New match':'Reset score';
+  $('log').replaceChildren(...history.map(x=>{const e=document.createElement('li');e.textContent=x;return e;}));
+  // Voters are shown by position on the axis: Red, red royal, black royal, Black.
+  $('board').replaceChildren(...[2,3,1,0].map(type=>{const group=document.createElement('div');group.className='group';
+    g.board.forEach((t,i)=>{if(t!==type)return;const e=cardEl(t);if(g.jk[i])e.textContent+='★';if(marks.has(i))e.style.outline='3px solid #c9a94f';group.append(e);});
+    return group;}).filter(x=>x.children.length));
+  const c=[0,0,0];g.board.forEach(t=>c[roy(t)?2:col(t)]++);
+  let text=`First choices: Red ${c[1]} · Royalty ${c[2]} · Black ${c[0]}`;
+  if(done&&result.quit===undefined){
+    if(result.late!==undefined)text+=`. Late ballot: ${label(result.late)}`;
+    if(result.out===null)text+=`. ${NAMES[result.w]} has a majority.`;
+    else{text+=`. ${NAMES[result.out]} is eliminated`;if(result.fin)text+=`; runoff Red ${result.fin[1]}, Black ${result.fin[0]}`;text+='.';}
+  }
+  $('count').textContent=text;
+  const hidden=self()||(!$('peek').checked&&!done);
+  if(hidden&&!($('peek').checked||done))$('other').textContent=`${g.hands[1-p].length} hidden cards`;else fill('other',g.hands[1-p]);
+  $('who').textContent=self()?`Player ${p+1}'s hand`:'Your hand';
+  fill('hand',g.hands[p],done?null:play);
+  if(simul||rebuilding)[...$('hand').children].forEach((e,i)=>e.style.outline=(rebuilding?rebuilding.has(i):picked.includes(i))?'2px solid #c9a94f':'');
+  const mayRebuild=!!target()&&!simul&&!done&&(self()||g.turn===0);
+  $('rebuild').hidden=!target()||simul;$('rebuild').disabled=!mayRebuild;$('rebuild').textContent=rebuilding?'Cancel rebuild':'Rebuild the party';
+  $('confirm').hidden=!rebuilding;$('confirm').textContent=`Concede and discard ${rebuilding?rebuilding.size:0}`;
+  $('swap').hidden=simul;$('swap').disabled=done||!(g.swaps[g.turn]>0)||(!self()&&g.turn!==0);
+  $('swap').textContent=swapping?'Cancel swap':`Swap a card instead (${g.swaps[human()]} left)`;
+  const canCamp=!simul&&!done&&g.camp[g.turn]>0&&(self()||g.turn===0)&&moves(g).some(m=>m.camp);
+  $('camp').hidden=simul||!g.cfg.C;$('camp').disabled=!canCamp;
+  $('camp').textContent=campaigning?'Cancel campaign':`Campaign instead (${g.camp[human()]} left)`;
+  const choosing=joking&&!done&&g.hands[p].includes(4);
+  $('campaign').hidden=!(choosing||(campaigning&&canCamp));
+  if(!$('campaign').hidden){
+    const list=moves(g).filter(m=>choosing?m.t===4&&!m.camp&&!m.swap:m.camp);
+    $('campaign').replaceChildren(...list.map(m=>{const e=document.createElement('button');
+      e.textContent=choosing?`Play ★ as ${SHORT[m.as]}`:`${SHORT[m.t]} → ${SHORT[m.to]}${m.use===4?' with ★':''}`;
+      e.onclick=()=>{act(m);campaigning=swapping=joking=false;render();step();};return e;}));
+  }
+  $('go').hidden=!simul||done;$('go').disabled=picked.length!==need(g.cfg);
+  $('go').textContent=self()&&!(g.simP)?'Lock in, pass to Player 2':'Hold election';
+  coach();
+}
+const SHORT=['♠','♛♠','♥','♛♥','★'];
+const describe=r=>r.set?r.set.map(t=>SHORT[t]).join(' '):r.mv.camp?`campaign ${SHORT[r.mv.t]} → ${SHORT[r.mv.to]}${r.mv.use===4?' with ★':''}`:(r.mv.swap?'swap away ':'place ')+(r.mv.t===4?'★'+(r.mv.swap?'':' as '+SHORT[r.mv.as]):SHORT[r.mv.t]);
+let stopCoach=null,coachKey='';
+function coach(){
+  const box=$('advice'),simul=g.cfg.mode==='simul',me=simul?(g.simP||0):human();
+  const mine=simul||self()||g.turn===0;
+  const active=$('coach').checked&&!done&&mine&&!over(g);
+  box.hidden=!active;
+  const key=active?JSON.stringify([g.cfg,g.board,g.jk,g.hands[me],g.ply,me,g.gone[me]]):'';
+  if(key===coachKey)return;
+  coachKey=key;if(stopCoach){stopCoach();stopCoach=null;}
+  if(!active)return;
+  box.textContent='Coach is thinking…';
+  stopCoach=runCoach(g,me,showAdvice,()=>{box.textContent='The coach could not run in this browser.';});
+}
+function showAdvice(a){
+  const head={thinking:'… Checking whether the result is forced',locked:'✅ Winnable: you can force a win',doomed:'✖ Doomed: you cannot force a win',uncertain:'❓ Uncertain: depends on their cards and choices'}[a.verdict];
+  const why={thinking:'',
+    locked:a.simul?'This pick beats every set they could possibly hold.':'Proven for every hidden hand and draw. Keep following the best move.',
+    doomed:a.simul?'No set they could hold lets you win.':'Whatever they hold, perfect play stops you. A real opponent can still slip.'+(a.guard?' You can still force them not to score.':''),
+    uncertain:'Neither side of this is proven yet.'}[a.verdict];
+  const pct=x=>Math.round(x)+'%',nets=a.rows.map(r=>r.p[0]-r.p[2]),spread=Math.round(Math.max(...nets)-Math.min(...nets));
+  const h=document.createElement('p');h.innerHTML='<b></b><br><small></small>';h.querySelector('b').textContent=head;h.querySelector('small').textContent=why;
+  const note=document.createElement('p');
+  note.textContent=`Best move: ${describe(a.best)}. `+(a.rows.length<2?'You have no real choice here.':`Choice matters: ${spread} points separate the best and worst move (win% minus loss%).`);
+  const table=document.createElement('table');
+  const add=(cells,bold)=>{const tr=table.insertRow();cells.forEach(v=>tr.insertCell().textContent=v);if(bold)tr.style.fontWeight=700;};
+  add(['Move','You win','Royalty','They win'],true);
+  a.rows.forEach(r=>add([(r===a.best?'★ ':'')+describe(r),...r.p.map(pct)],r===a.best));
+  const foot=document.createElement('small');foot.textContent='Percentages are estimates from sampled hidden hands, with both sides then making simple placements. Only the Winnable and Doomed verdicts are proofs.';
+  $('advice').replaceChildren(h,note,table,foot);
+}
+$('swap').onclick=()=>{rebuilding=null;swapping=!swapping;campaigning=joking=false;render();};
+$('camp').onclick=()=>{rebuilding=null;campaigning=!campaigning;swapping=joking=false;render();};
+$('peek').onchange=render;$('coach').onchange=render;$('new').onclick=start;$('reset').onclick=reset;
+['rc','J','M','N','S','H','K','W','C','cs','order','mode','tie','opp'].forEach(id=>$(id).onchange=reset);
+$('run').onclick=()=>{
+  const cfg={...config(),luck:true},lv=[$('a').value,$('b').value],total=+$('n').value,s=blank();$('run').disabled=true;
+  const tr=$('out').insertRow(0),pct=x=>(100*x/s.n).toFixed(1)+'%';
+  const label=`${cfg.N} voters, ${cfg.S} shared, hand ${cfg.H}, ${cfg.K*2} royals, ${cfg.J} jokers, ${cfg.mode==='simul'?'all at once':cfg.W+' swaps'}, ${cfg.C} campaigns${cfg.C?({discard:' (card, discard)',return:' (card, take back)',free:' (no card)'})[cfg.cs]:''}, ${cfg.order==='snake'?'snake, ':''}${cfg.tie==='royal'?'royals lose ties':'late ballot'} (${lv.map(x=>({mc:'strong',greedy:'simple',random:'random'})[x]).join(' v ')})`;
+  (function chunk(){
+    const t=Date.now();while(s.n<total&&Date.now()-t<60)addResult(s,simulate(cfg,lv,s.n%2,40));
+    tr.innerHTML='';[label,s.n,pct(s.a),pct(s.b),pct(s.roy),pct(s.sq),pct(s.m1),pct(s.m2),cfg.mode==='simul'?'n/a':pct(s.forced)].forEach(v=>tr.insertCell().textContent=v);
+    if(s.n<total)setTimeout(chunk);else $('run').disabled=false;
+  })();
+};
+start();
+</script></body></html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<!-- Squeeze the Center. Copyright (C) 2026 eigentaylor.
+     A variant of Squeezed!, copyright (C) 2026 Rob Lanphier (https://electorama.com/2026/squeezed/).
+     SPDX-License-Identifier: AGPL-3.0-or-later. Keep the credit to Rob Lanphier: see README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Squeeze the Center</title>
+<meta name="description" content="A two-player card game about the center squeeze in instant runoff voting.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ebe2f6'/%3E%3Cpath d='M5 24 4 10l7 5 5-9 5 9 7-5-1 14z' fill='%236a45a0'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<main>
+<header>
+  <h1>Squeeze the Center</h1>
+  <nav><a href="#rules">Rules</a> <a href="lab.html">Lab</a></nav>
+</header>
+
+<div id="scores"></div>
+
+<section id="table" aria-label="District">
+  <div class="bar"><h2 id="district"></h2><span id="foe"></span></div>
+  <div id="board"></div>
+  <p id="status" role="status"></p>
+  <div id="result" hidden></div>
+  <div class="actions"><button id="next" class="main" hidden>Next district</button></div>
+  <div id="tally"></div>
+</section>
+
+<section aria-labelledby="handtitle">
+  <div class="bar"><h2 id="handtitle">Your hand</h2><label><input type="checkbox" id="coach"> Coach</label></div>
+  <div id="hand"></div>
+  <p id="hint"></p>
+  <div id="actions" class="actions"></div>
+  <div id="advice" aria-live="polite" hidden></div>
+</section>
+
+<details open>
+  <summary>What happened</summary>
+  <ol id="log" reversed></ol>
+</details>
+
+<details>
+  <summary>Match settings</summary>
+  <div class="settings">
+    <label>First to <select id="target"><option value="2">2 seats</option><option value="3" selected>3 seats</option><option value="4">4 seats</option><option value="5">5 seats</option></select></label>
+    <label>Your color <select id="color"><option value="">Random</option><option value="0">Black</option><option value="1">Red</option></select></label>
+    <label>Opponent <select id="level"><option value="mc">Strong AI</option><option value="greedy">Simple AI</option></select></label>
+    <button id="new">Start a new match</button>
+  </div>
+</details>
+
+<details id="rules">
+  <summary>Rules</summary>
+  <p>You play Black or Red. Win districts by instant runoff, and reach 3 seats first. If <b>Royalty</b> gets there first, you both lose.</p>
+  <h3>Voters</h3>
+  <div id="key"></div>
+  <p>The large symbol is the voter's first choice, and the small one is its second. With a real deck, number cards 2–10 vote for their color and royals (A, J, Q, K) vote for Royalty. Aces are royals here, unlike in the original <i>Squeezed!</i></p>
+  <p>A <b>joker</b> becomes any of the four voters when you play it, and stays that way.</p>
+  <h3>A district</h3>
+  <p>You each hold 6 cards, and the district starts with 1 voter. The opener takes 1 turn, then you take 2 turns each. On your turn, do one of these:</p>
+  <ul>
+    <li><b>Place</b> a voter from your hand.</li>
+    <li><b>Swap</b> (once per district): discard a card and draw one.</li>
+    <li><b>Campaign</b> (once per district): cover a placed voter with a card from your hand that is its neighbor on this line: <b>Red ↔ royal red ↔ royal black ↔ Black</b>. The old voter is discarded.</li>
+    <li><b>Rebuild the party:</b> your opponent takes the seat and the district ends. Discard as many cards as you like.</li>
+  </ul>
+  <p>The election is held when the district has 9 voters.</p>
+  <h3>Counting</h3>
+  <ol>
+    <li>A side with 5 or more first choices wins.</li>
+    <li>Otherwise, if Royalty has the fewest first choices (ties included), it is eliminated. Royals go to their color, and the color with more voters wins. This is a <b>center squeeze</b>.</li>
+    <li>Otherwise, the color with the fewest is eliminated, its voters go to Royalty, and Royalty wins.</li>
+  </ol>
+  <h3>Between districts</h3>
+  <p>The winner gets 1 seat. Keep your hand and draw back to 6. You take turns opening, and swaps and campaigns reset.</p>
+  <h3>Strategy</h3>
+  <ul>
+    <li><b>Block when you can't win.</b> Add enough royals that Royalty doesn't have the fewest. But watch Royalty's seats.</li>
+    <li><b>Plan ahead.</b> Spend weak cards and keep strong ones for later districts.</li>
+    <li><b>Rebuild rarely.</b> It gives away a seat.</li>
+  </ul>
+</details>
+
+<footer>
+  <p><b>Squeeze the Center</b> © 2026 eigentaylor. A modified version of <a href="https://electorama.com/2026/squeezed/"><i>Squeezed!</i></a> © 2026 Rob Lanphier, who created the original game.</p>
+  <p>Free software with no warranty. You can share and change it under the <a href="LICENSE">GNU Affero General Public License</a>, version 3 or later, if you keep the credit to Rob Lanphier. <a href="https://github.com/eigentaylor/squeeze-the-center">Source code</a></p>
+</footer>
+</main>
+<script src="js/engine.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
