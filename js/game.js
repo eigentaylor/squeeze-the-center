@@ -45,22 +45,24 @@ function startMatch(color){
   score=[0,0,0];matches++;log=[];
   g=newGame(RULES,matches%2);
   if(color!==null)g.color=[color,1-color];
-  showGame();startDistrict();
+  showGame(); startDistrict([0, 0]);
 }
 const played=()=>score[0]+score[1]+score[2];
-function nextDistrict(){g=nextGame(g,(played()+matches)%2);startDistrict();}
+function nextDistrict() { const had = g.hands.map(h => h.length); g = nextGame(g, (played() + matches) % 2); startDistrict(had); }
 // Forgets the match on the table, and stops everything that is working on it.
 function dropMatch(){
-  clearTimeout(countTimer);stopCoach?.();stopCoach=null;coachKey='';
+  hold(false); settle();
+  clearTimeout(countTimer); stopCoach?.();stopCoach=null;coachKey='';
   g=null;log=[];stage=null;
 }
-function startDistrict(){
+// had is how many cards each player kept from the district before.
+function startDistrict(had) {
   clearTimeout(countTimer);stage=null;
   done=false;result=null;changed=new Set();clearChoice();
   log.unshift({n:played()+1,lines:[],end:['','']});
   note(v=>`The district began with a ${nameOf(g.board[0])} voter. ${g.turn===v?'You open':`${foe().The} opens`}.`);
   if(online)online.ready=[false,false];
-  share();render();step();
+  lineUp(); share(); deal(had); step();
 }
 // Calls text for each player's point of view.
 const both=text=>[text(YOU),text(AI)];
@@ -71,11 +73,15 @@ const champion=()=>score.findIndex(x=>x>=target);
 
 // Marks the voters that are not as they were before the other player's move.
 function mark(before){g.board.forEach((t,i)=>{if(t!==before[i])changed.add(i);});}
+// Keeps the voters in order from left to right, for everyone who sees this match.
+function lineUp() { g.line = arrange(g.board, g.line); }
 // Applies a move, records it, and marks the voters the other player changed since your last turn.
 function act(mv){
-  if(online&&!online.host)return ask(mv);
-  const q=g.turn,before=g.board.slice();
-  apply(g,mv);
+  if (mv.camp && mv.at == null) mv = { ...mv, at: edgeVoter(g.board, g.line, mv) };
+  if (online && !online.host) return ask(mv);
+  settle();
+  const q = g.turn, before = g.board.slice(), picked = chosen;
+  apply(g, mv); lineUp();
   note(v=>mv.swap?`${who(q,v)} swapped a card.`:
     mv.camp?`${who(q,v)} campaigned: a ${nameOf(mv.t)} voter became ${nameOf(mv.to)}${mv.use===4?', using a joker':''}.`:
     `${who(q,v)} placed ${mv.t===4?`a joker as ${nameOf(mv.as)}`:`a ${nameOf(mv.t)} voter`}.`);
@@ -83,16 +89,21 @@ function act(mv){
   else mark(before);
   clearChoice();
   if(over(g)){
-    result=tally(g.board,RULES.tie,g.deck);share(q);
+    result = tally(g.board, RULES.tie, g.deck); share(q, mv);
     // People who ask for less motion go straight to the result.
-    if(lessMotion())return finishCount();
-    return showStage(FULL);
+    if (lessMotion()) return finishCount();
+    return showThenCount(mv, q, picked);
   }
-  share(q);render();step();
+  share(q, mv); show(mv, q, picked); step();
 }
 function endDistrict(winner,text,end){done=true;score[winner]++;result.scorer=winner;note(text);log[0].end=both(end);}
 
 // ---- The animated count ----
+// Shows the last move of a district, and then counts the votes.
+function showThenCount(mv, q, picked) {
+  const now = place();
+  show(mv, q, picked).then(() => { if (g && now === place() && !done && stage === null) showStage(FULL); });
+}
 function showStage(s){
   clearTimeout(countTimer);
   slide($('board'),()=>{stage=s;render();},s===MOVED?150:0);
@@ -130,22 +141,23 @@ function slide(box,redraw,gap){
 }
 // Player q gives up the seat and discards the chosen cards. The next district refills the hand.
 function rebuild(q,cards){
-  if(online&&!online.host)return ask({rebuild:cards});
+  if (online && !online.host) return ask({ rebuild: cards });
+  settle();
   const h=g.hands[q];
   g.out.push(...cards.map(i=>h[i]));g.hands[q]=h.filter((t,i)=>!cards.includes(i));
   result={quit:q};stage=null;clearChoice();
   endDistrict(1-q,v=>`${who(q,v)} rebuilt the party: gave up the seat and discarded ${some(cards.length,'card')}.`,
     v=>`${who(q,v)} rebuilt the party`);
-  share(q);render();
+    share(q, { rebuild: cards }); show({ rebuild: cards }, q);
 }
 function step(){
   if(online||done||result||g.turn!==AI)return;
   const game=g;
-  setTimeout(()=>{
-    if(game!==g||done||result)return;
+    shown.then(() => setTimeout(() => {
+    if (game !== g || done || result) return;
     const mv=matchMove(g,level,300,{target,score,competing:true});
     mv.rebuild?rebuild(AI,mv.rebuild):act(mv);
-  },900);
+    }, 800));
 }
 
 // ---- Drawing ----
@@ -160,6 +172,9 @@ function render(){
   }));
   $('district').textContent=`District ${done?played():played()+1}`;
   $('foe').textContent=`${foe().short} has ${some(g.hands[AI].length,'card')}, ${some(g.swaps[AI],'swap')} and ${some(g.camp[AI],'campaign')} left`;
+    const backs = g.hands[AI].length;
+  if ($('foehand').children.length !== backs) $('foehand').replaceChildren(...Array.from({ length: backs }, back));
+  $('foehand').setAttribute('aria-label', `${foe().The} holds ${some(backs, 'card')}`);
   renderBoard(legal);
   renderStatus(champ);
   renderTally();
@@ -215,7 +230,7 @@ function renderBar(pick){
   const look=$('view').value,key=`${matches}/${log[0].n}/${look}`;
   if(key!==barKey){bar=makeBar(look);barKey=key;}
   if(bar.root.parentElement!==$('board'))$('board').replaceChildren(bar.root);
-  bar.update({board:g.board,jk:g.jk,stage,out:result?.out??null,won:done&&stage!==null&&!counting()?result.w:null,changed,pick,covering});
+  bar.update({ board: g.board, line: g.line, jk: g.jk,stage,out:result?.out??null,won:done&&stage!==null&&!counting()?result.w:null,changed,pick,covering});
 }
 function renderBoard(legal){
   const use=chosen===null?null:g.hands[YOU][chosen];
@@ -233,8 +248,9 @@ function renderBoard(legal){
   if(stage!==null&&stage>=FIRST)return $('board').replaceChildren(countLanes());
   const groups=LINE.map(kind=>{
     const group=el('div','group');
-    g.board.forEach((t,i)=>{
-      if(t!==kind)return;
+    arrange(g.board, g.line).forEach(i => {
+      const t = g.board[i];
+      if (t !== kind) return;
       const click=pick(i),e=voter(i,click);
       if(click){e.classList.add('cover');e.setAttribute('aria-label',`Campaign: cover ${e.getAttribute('aria-label')}`);}
       if(covering===i)e.classList.add('selected');
@@ -249,7 +265,7 @@ function renderStatus(champ){
   let text;const{The,the}=foe();
   const fewest=result&&result.out!=null&&SIDES[result.out];
   if(!done&&result)text=[`All ${RULES.N} voters are in.`,'Counting first choices…',`Nobody has a majority. ${fewest} is eliminated.`,
-    result.out===2?'Royals move to their own color…':`${fewest} voters move to Royalty…`][stage];
+    result.out===2?'Royals move to their own color…':`${fewest} voters move to Royalty…`][stage ?? 0];
   else if(!done)text=`${g.turn===AI?`${The} is thinking…`:'Your turn.'} ${some(RULES.N-g.board.length,'voter')} to come.`;
   else if(result.quit!==undefined)text=result.quit===YOU?`You rebuilt the party. ${The} gets the seat.`:`${The} rebuilt the party. You get the seat!`;
   else text=`${SIDES[result.w]} wins the district. ${['You get the seat!',`${The} gets the seat.`,'Royalty gets the seat.'][result.scorer]}`;
@@ -560,10 +576,10 @@ function showAdvice(a){
 }
 
 $('coach').onchange=$('preview').onchange=()=>render();
-$('view').append(...BARS.map(([look,name])=>new Option(name,look)));
+$('view').prepend(...BARS.map(([look, name]) => new Option(name, look)));
 // Remembered for next time, if the browser allows it.
 try{$('view').value=localStorage.getItem('squeeze-view');}catch{/* Use the first bar. */}
-if(!$('view').value)$('view').value='solid';
+if (!$('view').value) $('view').value = 'on';
 $('view').onchange=()=>{try{localStorage.setItem('squeeze-view',$('view').value);}catch{/* Just use it now. */}render();};
 // Whether picking a color invites a friend or starts a match against the AI.
 let inviting=false;

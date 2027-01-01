@@ -92,7 +92,8 @@ function greedyMove(board,hand,c,tie,noise){
   return best;
 }
 const greedyType=(board,hand,c,tie,noise)=>greedyMove(board,hand,c,tie,noise).t;
-const clone=g=>({cfg:g.cfg,deck:g.deck.slice(),color:g.color,board:g.board.slice(),phys:g.phys.slice(),jk:g.jk.slice(),gone:[g.gone[0].slice(),g.gone[1].slice()],out:g.out.slice(),hands:[g.hands[0].slice(),g.hands[1].slice()],turn:g.turn,first:g.first,ply:g.ply,swaps:g.swaps.slice(),camp:g.camp.slice()});
+// line is how the game page orders the voters. The rules don't use it.
+const clone=g=>({cfg:g.cfg,deck:g.deck.slice(),color:g.color,board:g.board.slice(),phys:g.phys.slice(),jk:g.jk.slice(),gone:[g.gone[0].slice(),g.gone[1].slice()],out:g.out.slice(),hands:[g.hands[0].slice(),g.hands[1].slice()],turn:g.turn,first:g.first,ply:g.ply,line:g.line,swaps:g.swaps.slice(),camp:g.camp.slice()});
 // Deals the cards player p can't see at random.
 function imagine(g,p){
   const pool=fullDeck(g.cfg.K,g.cfg.J);

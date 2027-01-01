@@ -43,14 +43,16 @@ function hostHears(m){
   if(!mv)return share(online.by);
   mv.rebuild?rebuild(AI,mv.rebuild):act(mv);
 }
-// Sends the match to the friend, turned around so that they are player 0.
-function share(by=null){
+// Sends the match to the friend, turned around so that they are player 0. mv is the move to show them, if there is a new one.
+function share(by=null,mv=null){
   if(!online?.host||online.left)return;
   online.by=by;save();
   online.room.send({type:'state',g:viewFor(g,AI),score:[score[AI],score[YOU],score[ROYALTY]],target,matches,done,coach:online.coach,
     result:result&&{...result,...result.quit!==undefined&&{quit:1-result.quit},...result.scorer<2&&{scorer:1-result.scorer}},
-    by:by==null?null:1-by,ready:flip(online.ready),log:log.map(d=>({n:d.n,lines:d.lines.map(flip),end:flip(d.end)}))});
+    by:by==null?null:1-by,move:mv&&(by===AI?mv:openMove(mv)),ready:flip(online.ready),log:log.map(d=>({n:d.n,lines:d.lines.map(flip),end:flip(d.end)}))});
 }
+// What everyone can see of your move: not which card you swapped, or which ones you gave up.
+const openMove=mv=>mv.rebuild?{rebuild:mv.rebuild.map((x,k)=>k)}:mv.swap?{swap:true}:mv;
 // Remembers the match in this tab, so that a reload can carry on.
 function save(){
   if(!online?.host||online.left)return;
@@ -75,12 +77,18 @@ function visit(code){
       leave();dropMatch();
       showMeet('You can\'t join this match','',{},why==='version'?'You and your friend have different versions of the game. Reload both pages, then try again.':'It already has two players.');
     }),
-    message:mine(m=>{if(m.type==='bye')g?friendLeft():($('meetstatus').textContent='Your friend closed this match.');
-      else if(m.type==='state')receive(m);
-      else if(m.type==='ready'&&g&&m.at===place()){o.ready[AI]=true;render();}})});
+    // Each message waits until the move before it has been shown.
+    message:mine(m=>{inbox=inbox.then(()=>{if(online===o)friendHears(m);return shown;}).catch(console.error);})});
+}
+let inbox=Promise.resolve();
+function friendHears(m){
+  if(m.type==='bye')g?friendLeft():($('meetstatus').textContent='Your friend closed this match.');
+  else if(m.type==='state')receive(m);
+  else if(m.type==='ready'&&g&&m.at===place()){online.ready[AI]=true;render();}
 }
 function receive(m){
-  const began=!g,here=g&&place(),wasDone=done,before=g?.board;
+  settle();
+  const began=!g,here=g&&place(),wasDone=done,before=g?.board,had=g&&matches===m.matches?g.hands.map(h=>h.length):[0,0],picked=sent;
   ({g,score,target,matches,done,result,log}=m);level='mc';
   online.coach=m.coach;online.ready=m.ready;online.sent=false;
   clearTimeout(countTimer);stage=null;clearChoice();
@@ -89,13 +97,16 @@ function receive(m){
   if(same&&m.by===AI)mark(before);
   if(began)showGame();
   // The count is shown here too, unless this page has already been through it.
-  if(result&&!done)return same&&wasDone||lessMotion()?finishCount():showStage(FULL);
+  if(result&&!done)return same&&wasDone||lessMotion()?finishCount():showThenCount(same?m.move:null,m.by,picked);
   if(done&&result.quit===undefined)stage=lastStage();
-  render();
+  if(!same&&!done&&!g.ply)return deal(had);
+  show(same?m.move:null,m.by,picked);
 }
 // Asks the host to make this move. Until the match comes back, nothing else can be clicked.
+// sent is the card you had selected for it.
+let sent=null;
 function ask(mv){
-  online.sent=true;
+  online.sent=true;sent=chosen;
   online.room.send({type:'move',at:place(),ply:g.ply,mv});
   clearChoice();render();
 }

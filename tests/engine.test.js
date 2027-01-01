@@ -2,6 +2,7 @@
 // Run with: node --test
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 vm.runInThisContext(fs.readFileSync(path.join(__dirname,'../js/engine.js'),'utf8'));
+vm.runInThisContext(fs.readFileSync(path.join(__dirname,'../js/bar.js'),'utf8'));
 const CFG={N:9,S:1,H:6,K:8,J:2,W:1,C:1,cs:'discard',order:'snake',mode:'turns',tie:'royal'};
 const B=0,RB=1,R=2,RR=3,many=(...pairs)=>pairs.flatMap(([t,n])=>Array(n).fill(t));
 const cards=g=>[...g.deck,...g.phys,...g.hands.flat(),...g.gone.flat(),...g.out].sort().join('');
@@ -27,6 +28,19 @@ test('a second round after a majority never changes the winner',()=>{
     if(w<0)continue;
     assert.notEqual(out,w);
     if(out===-1)assert.equal(w,2);
+  }
+});
+test('a campaign covers the voter at the edge, which then stays in place',()=>{
+  // Two Royal Reds become Royal Black one after the other, from the right.
+  const board=[RR,R,RR,B];let line=arrange(board);
+  assert.deepEqual(line,[1,0,2,3]);
+  const camp=(t,to)=>{const at=edgeVoter(board,line,{t,to});board[at]=to;line=arrange(board,line);return at;};
+  assert.equal(camp(RR,RB),2);assert.deepEqual(line,[1,0,2,3]);
+  assert.equal(camp(RR,RB),0);assert.deepEqual(line,[1,0,2,3]);
+  // Back to the left, and a color to its royal, from every start.
+  for(const[t,to]of[[R,RR],[RR,R],[RR,RB],[RB,RR],[RB,B],[B,RB]]){
+    const b=many([t,3],[to,2],[3-t,1]);let l=arrange(b);const old=l.slice();
+    b[edgeVoter(b,l,{t,to})]=to;l=arrange(b,l);assert.deepEqual(l,old);
   }
 });
 test('the running count matches the real one, and handles ties on a partial district',()=>{
