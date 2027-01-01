@@ -15,9 +15,21 @@
 <main>
 <header>
   <h1>Squeeze the Center</h1>
-  <nav><a href="#rules">Rules</a> <a href="lab.html">Lab</a></nav>
+  <nav><button id="new" hidden>New match</button> <a href="#rules">Rules</a> <a href="lab.html">Lab</a></nav>
 </header>
 
+<section id="start" aria-labelledby="starttitle">
+  <h2 id="starttitle">Choose your color</h2>
+  <p>Win enough seats before the AI does. If Royalty gets there first, you both lose.</p>
+  <div id="colors"></div>
+  <div class="settings">
+    <label>First to <select id="target"><option value="2">2 seats</option><option value="3" selected>3 seats</option><option value="4">4 seats</option><option value="5">5 seats</option></select></label>
+    <label>Opponent <select id="level"><option value="mc">Strong AI</option><option value="greedy">Simple AI</option></select></label>
+    <button id="back" hidden>Back to your match</button>
+  </div>
+</section>
+
+<div id="game" hidden>
 <div id="scores"></div>
 
 <div class="play">
@@ -27,7 +39,7 @@
   <div id="board"></div>
   <p id="status" role="status"></p>
   <div id="result" hidden></div>
-  <div class="actions"><button id="next" class="main" hidden>Next district</button></div>
+  <div class="actions"><button id="skip" hidden>Skip the count</button><button id="next" class="main" hidden>Next district</button><button id="replay" hidden>Replay the count</button></div>
 </section>
 
 <section aria-labelledby="handtitle">
@@ -46,21 +58,13 @@
 </section>
 
 <details open>
-  <summary>What happened</summary>
+  <summary id="logtitle">What happened</summary>
   <ol id="log" reversed></ol>
+  <div id="past"></div>
 </details>
 </aside>
 </div>
-
-<details>
-  <summary>Match settings</summary>
-  <div class="settings">
-    <label>First to <select id="target"><option value="2">2 seats</option><option value="3" selected>3 seats</option><option value="4">4 seats</option><option value="5">5 seats</option></select></label>
-    <label>Your color <select id="color"><option value="">Random</option><option value="0">Black</option><option value="1">Red</option></select></label>
-    <label>Opponent <select id="level"><option value="mc">Strong AI</option><option value="greedy">Simple AI</option></select></label>
-    <button id="new">Start a new match</button>
-  </div>
-</details>
+</div>
 
 <details id="rules">
   <summary>Rules</summary>
