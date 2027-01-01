@@ -5,19 +5,19 @@ const $=id=>document.getElementById(id);
 // The standard rules. Other rules can be tried in the Lab.
 const RULES={N:9,S:1,H:6,K:8,J:2,W:1,C:1,cs:'discard',order:'snake',mode:'turns',tie:'royal'};
 const SIDES=['Black','Red','Royalty'],SIGN=['♠\uFE0E','♥\uFE0E','♛\uFE0E'];
-const KINDS=['Black','Royal black','Red','Royal red','Joker'];
-// Left to right on the table: Red, royal red, royal black, Black.
+const KINDS=['Black','Royal Black','Red','Royal Red','Joker'];
+// Left to right on the table: Red, Royal Red, Royal Black, Black.
 const LINE=[2,3,1,0];
 const YOU=0,AI=1,ROYALTY=2;
 const first=t=>roy(t)?2:col(t),second=t=>roy(t)?col(t):2;
-const inText=t=>KINDS[t].replace('Royal','royal');
-const nameOf=t=>t===4?'joker':`${inText(t)} (${SIGN[first(t)]}→${SIGN[second(t)]})`;
+const nameOf=t=>t===4?'joker':KINDS[t];
 
 const some=(n,word)=>`${n||'no'} ${word}${n===1?'':'s'}`;
 
 let g,score,target,level,matches=0,done,result;
-// What you are in the middle of: a selected hand position, a voter to cover with a joker, or cards to discard.
-let chosen=null,covering=null,discarding=null;
+// What you are in the middle of: a selected hand position, an action ('place', 'swap', 'camp' or 'rebuild') that needs
+// another click, a voter to cover with a joker, and cards to discard.
+let chosen=null,mode=null,covering=null,discarding=new Set();
 let changed=new Set(),log=[],stopCoach=null,coachKey='';
 
 function el(tag,cls,...kids){const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e;}
@@ -36,7 +36,7 @@ function startDistrict(){
   log.unshift(`District ${played()+1} began with a ${nameOf(g.board[0])} voter. ${g.turn===YOU?'You open':'The AI opens'}.`);
   render();step();
 }
-function clearChoice(){chosen=covering=discarding=null;}
+function clearChoice(){chosen=mode=covering=null;discarding=new Set();}
 const champion=()=>score.findIndex(x=>x>=target);
 
 // Applies a move, records it, and marks the voters the AI changed since your last turn.
@@ -108,7 +108,7 @@ function render(){
   coach(yours);
 }
 function renderBoard(legal){
-  const use=chosen===null?null:g.hands[YOU][chosen];
+  const use=mode==='camp'&&chosen!==null?g.hands[YOU][chosen]:null;
   const groups=LINE.map(kind=>{
     const group=el('div','group');
     g.board.forEach((t,i)=>{
@@ -165,46 +165,69 @@ function count(title,out){
 }
 function renderTally(){
   const parts=[count(`First choices (${(RULES.N>>1)+1} is a majority)`)];
-  if(done&&result.quit===undefined&&result.out!==null)parts.push(count(`After ${SIDES[result.out]} is eliminated`,result.out));
+  if(done){if(result.quit===undefined&&result.out!==null)parts.push(count(`After ${SIDES[result.out]} is eliminated`,result.out));}
+  else if($('preview').checked)parts.push(preview());
   $('tally').replaceChildren(...parts);
 }
+// The count as it would go with only the voters placed so far.
+function preview(){
+  const{f,w,out}=countNow(g.board),n=g.board.length;
+  const wins=w<0?'Dead heat':`${SIDES[w]} wins`;
+  const why=out===null?`${f[w]} of ${n} first choices, a majority.`:
+    out<0?'Black and Red tie for fewest, and Royalty beats either one.':
+    `${SIDES[out]} is eliminated${f[out]?'':' with no votes'}.`;
+  const box=el('div','preview',el('h3','','If the count were held now'),el('p','',el('b','',`${wins}: `),why));
+  if(out!==null&&out>=0&&f[out])box.append(count(`After ${SIDES[out]} is eliminated`,out));
+  return box;
+}
 function renderHand(yours,legal){
-  const hand=g.hands[YOU];
+  const hand=g.hands[YOU],rebuilding=mode==='rebuild';
+  const canCamp=t=>legal.some(m=>m.camp&&m.use===t);
   $('handtitle').textContent=`Your hand: you are ${SIDES[g.color[YOU]]} ${SIGN[g.color[YOU]]}`;
   $('hand').replaceChildren(...hand.map((t,i)=>{
     const e=card(t,yours?()=>{
-      if(discarding)discarding.has(i)?discarding.delete(i):discarding.add(i);
-      else{chosen=chosen===i?null:i;covering=null;}
+      if(rebuilding)discarding.has(i)?discarding.delete(i):discarding.add(i);
+      else{chosen=chosen===i?null:i;covering=null;if(mode==='place')mode=null;}
       render();$('hand').children[i].focus({preventScroll:true});
     }:null);
-    if(yours)e.setAttribute('aria-pressed',String(discarding?discarding.has(i):chosen===i));
+    if(yours)e.setAttribute('aria-pressed',String(rebuilding?discarding.has(i):chosen===i));
+    if(yours&&mode==='camp'&&!canCamp(t))e.disabled=true;
     if(chosen===i)e.classList.add('selected');
-    if(discarding&&discarding.has(i))e.classList.add('discarding');
+    if(discarding.has(i))e.classList.add('discarding');
     return e;
   }));
-  let hint='',acts=[];
-  const cancel=()=>{clearChoice();render();};
-  if(!yours)hint=done&&champion()<0?'You keep these cards for the next district.':'';
-  else if(discarding){
-    hint='Pick the cards to discard. The AI gets this seat, and you draw back to 6.';
-    acts=[button(`Give up the seat and discard ${discarding.size}`,()=>rebuild(YOU,[...discarding]),'main'),button('Cancel',cancel)];
-  }else if(covering!==null){
-    const t=g.board[covering];
-    hint=`Cover the ${inText(t)} voter with your joker. What does it become?`;
-    acts=legal.filter(m=>m.camp&&m.t===t&&m.use===4).map(m=>button(nameOf(m.to),()=>act({...m,at:covering}),'main'));
-    acts.push(button('Cancel',cancel));
-  }else if(chosen!==null){
-    const t=hand[chosen];
-    acts=legal.filter(m=>m.t===t&&!m.camp&&!m.swap).map(m=>button(t===4?`Place as ${nameOf(m.as)}`:'Place in the district',()=>act(m),'main'));
-    if(g.swaps[YOU]&&g.deck.length)acts.push(button('Swap for a new card',()=>act({t,swap:true})));
-    const can=legal.some(m=>m.camp&&m.use===t);
-    hint=can?'Place it, or campaign by clicking a voter with a dashed outline to cover it.':
-      g.camp[YOU]?'Place it. No voter here is its neighbor, so it can\'t campaign.':'Place it. You have used your campaign.';
-  }else{
-    hint=`Click a card to play it. You have ${some(g.swaps[YOU],'swap')} and ${some(g.camp[YOU],'campaign')} left in this district.`;
-    acts=[button('Rebuild the party',()=>{clearChoice();discarding=new Set();render();})];
-  }
-  $('hint').textContent=hint;$('actions').replaceChildren(...acts);
+  $('hint').textContent=yours?hintFor(hand):done&&champion()<0?'You keep these cards for the next district.':'';
+  $('actions').replaceChildren(...yours?actionsFor(hand,legal,canCamp):[]);
+}
+function hintFor(hand){
+  const card=chosen===null?null:nameOf(hand[chosen]);
+  if(mode==='rebuild')return'Click the cards to discard. The AI gets this seat, and you draw back to 6.';
+  if(mode==='place')return'What does your joker become?';
+  if(mode==='swap')return card?`Swap your ${card} for a new card?`:'Click the card you want to swap.';
+  if(mode==='camp')return covering!==null?`Cover the ${nameOf(g.board[covering])} voter with your joker. What does it become?`:
+    card?`Click an outlined voter to cover it with your ${card}.`:'Click the card you want to campaign with.';
+  return card?`You picked your ${card}. Choose what to do with it.`:'Click a card, then choose what to do with it.';
+}
+// Nothing happens on the first click: every move takes a card and then an action, or an action and then a card.
+function actionsFor(hand,legal,canCamp){
+  const t=chosen===null?null:hand[chosen],cancel=button('Cancel',()=>{clearChoice();render();});
+  const start=m=>()=>{mode=m;covering=null;render();};
+  const swap=()=>act({t,swap:true});
+  if(mode==='rebuild')return[button(`Give up the seat and discard ${discarding.size}`,()=>rebuild(YOU,[...discarding]),'main'),cancel];
+  if(mode==='place')return[...LINE.map(as=>button(KINDS[as],()=>act({t:4,as,swap:false}),'main')),cancel];
+  if(mode==='swap'){const b=button('Swap it',swap,'main');b.disabled=t===null;return[b,cancel];}
+  if(mode==='camp')return covering===null?[cancel]:
+    [...legal.filter(m=>m.camp&&m.t===g.board[covering]&&m.use===4).map(m=>button(KINDS[m.to],()=>act({...m,at:covering}),'main')),cancel];
+  const action=(title,text,run,cls='')=>{const b=button('',run,`action ${cls}`.trim());b.append(el('b','',title),el('span','',text));b.disabled=!run;return b;};
+  const campable=t===null?legal.some(m=>m.camp):canCamp(t);
+  return[
+    action('Place',t===null?'Add a voter to the district. Click a card first.':t===4?'Add your joker to the district as any voter.':`Add your ${nameOf(t)} to the district.`,
+      t===null?null:t===4?start('place'):()=>act({t,swap:false}),t===null?'':'main'),
+    action('Swap',!g.swaps[YOU]?'Already used in this district.':!g.deck.length?'The draw pile is empty.':
+      'Discard a card and draw a new one. Once per district.',g.swaps[YOU]&&g.deck.length?t===null?start('swap'):swap:null),
+    action('Campaign',!g.camp[YOU]?'Already used in this district.':!campable?`${t===null?'None of your cards':`Your ${nameOf(t)}`} can${t===null?'':'\'t'} cover a voter here.`:
+      'Turn a placed voter into its neighbor by covering it with a card from your hand. Once per district.',campable?start('camp'):null),
+    action('Rebuild the party','Give the AI this seat and end the district. Discard any cards you like.',()=>{clearChoice();mode='rebuild';render();})];
 }
 
 // ---- Coach ----
@@ -235,7 +258,7 @@ function showAdvice(a){
     el('small','','Estimated chance that each side wins this district. The coach looks at this district only: it doesn\'t consider the match score, later districts or rebuilding.'));
 }
 
-$('coach').onchange=()=>render();
+$('coach').onchange=$('preview').onchange=()=>render();
 $('new').onclick=()=>{newMatch();scrollTo({top:0});};
 $('next').onclick=()=>champion()>=0?newMatch():nextDistrict();
 document.querySelector('a[href="#rules"]').onclick=()=>{$('rules').open=true;};

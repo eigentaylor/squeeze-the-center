@@ -21,6 +21,16 @@ test('every full district has one clear winner, and a squeezed Royalty beats bot
     if(res.out===2){assert.ok(res.f[0]<=4&&res.f[1]<=4);assert.equal(res.w,b+rb>4?0:1);}
   }
 });
+test('the running count matches the real one, and handles ties on a partial district',()=>{
+  for(let b=0;b<=9;b++)for(let rb=0;b+rb<=9;rb++)for(let r=0;b+rb+r<=9;r++){
+    const c=many([B,b],[RB,rb],[R,r],[RR,9-b-rb-r]),{f,w,out}=tally(c,'royal');
+    assert.deepEqual(countNow(c),{f,w,out});
+  }
+  const now=(...p)=>{const r=countNow(many(...p));return[r.w,r.out];};
+  assert.deepEqual(now([R,1]),[1,null]);
+  assert.deepEqual(now([B,1],[R,1]),[-1,2]);          // dead heat
+  assert.deepEqual(now([B,1],[R,1],[RR,2]),[2,-1]);   // the colors tie for fewest
+});
 test('turns go A BB AA BB AA B',()=>{
   const g={cfg:CFG,first:0};
   assert.equal([0,1,2,3,4,5,6,7].map(p=>turnAt(g,p)).join(''),'01100110');

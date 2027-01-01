@@ -272,6 +272,14 @@ function solve(g,me,good,opp){
     }
   };
 }
+// The count as it would go if the election were held with these voters, for any number of voters and with no random ties.
+// w is the winner, or -1 for a dead heat. out is who is eliminated: null for a majority, -1 if the colors tie for fewest
+// (Royalty then wins whichever goes out).
+function countNow(cards){
+  const f=[0,0,0];for(const t of cards)f[roy(t)?2:col(t)]++;
+  const w=[1,2,4].indexOf(winners(cards,'royal')),max=Math.max(...f),min=Math.min(...f),last=[0,1,2].filter(i=>f[i]===min);
+  return{f,w,out:max>cards.length/2?null:last.includes(2)?2:last.length>1?-1:last[0]};
+}
 // Cards player me cannot see, as counts by type.
 function unseen(g,me){
   const c=counts(fullDeck(g.cfg.K,g.cfg.J));

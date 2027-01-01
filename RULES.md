@@ -15,7 +15,7 @@ The opener takes 1 turn, then players take 2 turns at a time (ABBA order). Alter
 
 - **Place** a voter from your hand.
 - **Swap** (once per district): discard a card and draw one.
-- **Campaign** (once per district): change any placed voter into a *neighbor* on this line: **Red ↔ royal red ↔ royal black ↔ Black**. For example, a royal black can become a Black or a royal red, but not a Red. A Red can only become a Royal Red. **You must have a card of the new kind (or a joker) in your hand.** Cover the old voter with it, and discard the old card.
+- **Campaign** (once per district): change any placed voter into a *neighbor* on this line: **Red ↔ Royal Red ↔ Royal Black ↔ Black**. For example, a Royal Black can become a Black or a Royal Red, but not a Red. A Red can only become a Royal Red. **You must have a card of the new kind (or a joker) in your hand.** Cover the old voter with it, and discard the old card.
 - **Rebuild the party:** your opponent takes the seat. Discard as many cards as you like. The district ends.
 
 The district also ends when it has **9 voters**.

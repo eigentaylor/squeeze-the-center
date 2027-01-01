@@ -8,7 +8,7 @@
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
-main { max-width: 58rem; margin: 0 auto; padding: 1rem; }
+main { max-width: 80rem; margin: 0 auto; padding: 1rem; }
 header, .bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; }
 h1 { margin: 0; font-size: 1.5rem; }
 h2 { margin: 0; font-size: 1.1rem; }
@@ -27,6 +27,20 @@ button.main { border-color: var(--gold); background: var(--gold); color: #1a1508
 :focus-visible { outline: 3px solid #6ea8ff; outline-offset: 2px; }
 .actions, .settings { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .settings { margin-top: .6rem; gap: .6rem 1.2rem; }
+#rules > p, #rules li, footer p { max-width: 46rem; }
+
+/* The district and hand, with the count and the log beside them on wide screens. */
+.play > * { min-width: 0; }
+.play section, .play details { margin: 0 0 .8rem; }
+@media (min-width: 62rem) {
+  .play { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: .8rem; align-items: start; }
+}
+
+/* A move you can choose, with what it does. */
+#actions:has(.action) { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); align-items: stretch; }
+.action { display: flex; flex-direction: column; gap: .15rem; text-align: left; }
+.action span { font-size: .85rem; font-weight: 400; line-height: 1.35; }
+.action:not(.main) span { color: var(--dim); }
 
 /* Seats won, one pip per seat needed. */
 #scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin: .8rem 0; }
@@ -54,23 +68,25 @@ button.main { border-color: var(--gold); background: var(--gold); color: #1a1508
 .card .badge { position: absolute; top: .1rem; right: .25rem; color: #8a6510; font-size: .9rem; }
 .card.slot { border: 2px dashed #3b434a; background: none; }
 .card.changed { box-shadow: 0 0 0 4px var(--gold); }
-button.card:hover { background: #fff; }
+button.card:not(:disabled):hover { background: #fff; }
 .card.selected { transform: translateY(-.4rem); box-shadow: 0 0 0 4px var(--gold); }
 .card.discarding { opacity: .5; box-shadow: 0 0 0 4px #c96a6a; }
 button.card.cover { outline: 3px dashed var(--gold); outline-offset: 3px; }
 button.card.cover:focus-visible { outline: 3px solid #6ea8ff; }
-button.card:disabled { opacity: 1; }
+button.card:disabled { opacity: .4; }
 
 /* The count: one square per vote, with a line where a majority starts. */
-#tally { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin-top: .6rem; }
-.count { flex: 1 1 19rem; }
-.count h3 { margin: 0 0 .3rem; font-size: .9rem; color: var(--dim); }
+#tally { display: grid; gap: 1rem; margin-top: .6rem; }
+.count h3, .preview h3 { margin: 0 0 .3rem; font-size: .9rem; color: var(--dim); }
 .votes { display: grid; grid-template-columns: 4.2rem 1.2rem 1fr; align-items: center; gap: .4rem; margin-bottom: 3px; font-size: .9rem; }
 .track { display: grid; grid-template-columns: repeat(9, minmax(0, 1.7rem)); gap: 2px; }
 .track > span { display: grid; place-items: center; height: 1.6rem; border-radius: 4px; background: #20252a; font-size: 1rem; }
 .track .v0, .track .v2 { background: var(--paper); }
 .track .v1, .track .v3 { background: var(--paper-royal); }
 .track .moved { outline: 2px solid var(--gold); outline-offset: -2px; }
+.preview { padding-top: .8rem; border-top: 1px dashed #434b53; }
+.preview .count { margin-top: .7rem; }
+.preview .track { opacity: .75; }
 .track > :nth-child(5) { box-shadow: -3px 0 0 var(--gold); }
 #log { max-height: 16rem; margin: .6rem 0 0; overflow-y: auto; }
 #status { font-size: 1.1rem; font-weight: 600; }

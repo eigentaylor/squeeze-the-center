@@ -20,13 +20,14 @@
 
 <div id="scores"></div>
 
+<div class="play">
+<div>
 <section id="table" aria-label="District">
   <div class="bar"><h2 id="district"></h2><span id="foe"></span></div>
   <div id="board"></div>
   <p id="status" role="status"></p>
   <div id="result" hidden></div>
   <div class="actions"><button id="next" class="main" hidden>Next district</button></div>
-  <div id="tally"></div>
 </section>
 
 <section aria-labelledby="handtitle">
@@ -36,11 +37,20 @@
   <div id="actions" class="actions"></div>
   <div id="advice" aria-live="polite" hidden></div>
 </section>
+</div>
+
+<aside>
+<section aria-labelledby="counttitle">
+  <div class="bar"><h2 id="counttitle">The count</h2><label><input type="checkbox" id="preview" checked> Preview</label></div>
+  <div id="tally"></div>
+</section>
 
 <details open>
   <summary>What happened</summary>
   <ol id="log" reversed></ol>
 </details>
+</aside>
+</div>
 
 <details>
   <summary>Match settings</summary>
@@ -64,7 +74,7 @@
   <ul>
     <li><b>Place</b> a voter from your hand.</li>
     <li><b>Swap</b> (once per district): discard a card and draw one.</li>
-    <li><b>Campaign</b> (once per district): cover a placed voter with a card from your hand that is its neighbor on this line: <b>Red ↔ royal red ↔ royal black ↔ Black</b>. The old voter is discarded.</li>
+    <li><b>Campaign</b> (once per district): cover a placed voter with a card from your hand that is its neighbor on this line: <b>Red ↔ Royal Red ↔ Royal Black ↔ Black</b>. The old voter is discarded.</li>
     <li><b>Rebuild the party:</b> your opponent takes the seat and the district ends. Discard as many cards as you like.</li>
   </ul>
   <p>The election is held when the district has 9 voters.</p>
