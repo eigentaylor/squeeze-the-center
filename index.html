@@ -20,16 +20,28 @@
 
 <section id="start" aria-labelledby="starttitle">
   <h2 id="starttitle">Choose your color</h2>
-  <p>Win enough seats before the AI does. If Royalty gets there first, you both lose.</p>
+  <p>Win enough seats before <span id="rival">the AI</span> does. If Royalty gets there first, you both lose.</p>
   <div id="colors"></div>
   <div class="settings">
     <label>First to <select id="target"><option value="2">2 seats</option><option value="3" selected>3 seats</option><option value="4">4 seats</option><option value="5">5 seats</option></select></label>
-    <label>Opponent <select id="level"><option value="greedy" selected>Simple AI</option><option value="mc">Strong AI</option></select></label>
+    <label>Opponent <select id="level"><option value="greedy" selected>Simple AI</option><option value="mc">Strong AI</option><option value="friend">A friend, online</option></select></label>
+    <label id="allowcoach" hidden>Coach <select id="allow"><option value="off" selected>Off for both players</option><option value="on">Allowed for both players</option></select></label>
     <button id="back" hidden>Back to your match</button>
   </div>
+  <p id="friendnote" hidden>Pick a color to get a link for your friend. They get the other color.</p>
+</section>
+
+<section id="meet" aria-labelledby="meettitle" hidden>
+  <h2 id="meettitle"></h2>
+  <p id="meettext"></p>
+  <div id="linkrow" class="actions"><input id="invite" readonly aria-label="Link for your friend"><button id="copy" class="main">Copy link</button><button id="share">Share…</button><span id="copied" role="status"></span></div>
+  <p id="meetstatus" role="status"></p>
+  <div class="actions"><button id="join" class="main">Join the match</button><button id="meetback">Cancel</button></div>
+  <p id="meetnote">Online play is for people you trust. A free service called PeerJS connects your browsers directly, so each of you can find out the other's IP address. The player who sends the link deals, so their browser holds both hands. The other browser only gets what its player may see.</p>
 </section>
 
 <div id="game" hidden>
+<p id="line" role="status" hidden></p>
 <div id="scores"></div>
 
 <div class="play">
@@ -117,5 +129,7 @@
 <script src="js/engine.js"></script>
 <script src="js/coach.js"></script>
 <script src="js/game.js"></script>
+<script src="js/connect.js"></script>
+<script src="js/online.js"></script>
 </body>
 </html>

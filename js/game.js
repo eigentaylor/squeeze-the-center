@@ -15,10 +15,15 @@ const nameOf=t=>t===4?'joker':KINDS[t];
 const some=(n,word)=>`${n||'no'} ${word}${n===1?'':'s'}`;
 
 let g,score,target,level,matches=0,done,result;
+// An online match, or null: see js/online.js. The friend takes the AI's place as player 1.
+let online=null;
+const THEM={ai:{The:'The AI',the:'the AI',short:'AI'},friend:{The:'Your friend',the:'your friend',short:'Friend'}};
+const foe=()=>online?THEM.friend:THEM.ai;
 // What you are in the middle of: a selected hand position, an action ('place', 'swap', 'camp' or 'rebuild') that needs
 // another click, a voter to cover with a joker, and cards to discard.
 let chosen=null,mode=null,covering=null,discarding=new Set();
 // The log has one entry per district, newest first: {n, lines, end}. end sums up a finished district.
+// Each text in it is a pair: as you read it, and as the other player would.
 let changed=new Set(),log=[],stopCoach=null,coachKey='';
 // Steps of the animated count: null for the normal table, or a position in the steps below.
 // FULL: all voters are in. FIRST: lanes by first choice. OUT: one side is eliminated. MOVED: its voters have moved.
@@ -32,49 +37,67 @@ function button(text,run,cls){const e=el('button',cls,text);e.onclick=run;return
 
 // The start screen. A match in progress waits behind it, until you pick a color.
 function showStart(){
-  $('start').hidden=false;$('game').hidden=$('new').hidden=true;
+  showScreen('start');
   $('back').hidden=!g||champion()>=0;
 }
-function showGame(){$('start').hidden=true;$('game').hidden=$('new').hidden=false;scrollTo({top:0});}
+function showGame(){showScreen('game');scrollTo({top:0});}
+function showScreen(name){for(const id of['start','meet','game'])$(id).hidden=id!==name;$('new').hidden=name!=='game';}
 // color is 0 for Black, 1 for Red, or null for a random color.
 function newMatch(color=null){
-  score=[0,0,0];target=+$('target').value;level=$('level').value;matches++;log=[];
+  leave();
+  target=+$('target').value;level=$('level').value;
+  startMatch(color);
+}
+function startMatch(color){
+  score=[0,0,0];matches++;log=[];
   g=newGame(RULES,matches%2);
   if(color!==null)g.color=[color,1-color];
   showGame();startDistrict();
 }
 const played=()=>score[0]+score[1]+score[2];
 function nextDistrict(){g=nextGame(g,(played()+matches)%2);startDistrict();}
+// Forgets the match on the table, and stops everything that is working on it.
+function dropMatch(){
+  clearTimeout(countTimer);stopCoach?.();stopCoach=null;coachKey='';
+  g=null;log=[];stage=null;
+}
 function startDistrict(){
   clearTimeout(countTimer);stage=null;
   done=false;result=null;changed=new Set();clearChoice();
-  log.unshift({n:played()+1,lines:[],end:''});
-  note(`The district began with a ${nameOf(g.board[0])} voter. ${g.turn===YOU?'You open':'The AI opens'}.`);
-  render();step();
+  log.unshift({n:played()+1,lines:[],end:['','']});
+  note(v=>`The district began with a ${nameOf(g.board[0])} voter. ${g.turn===v?'You open':`${foe().The} opens`}.`);
+  if(online)online.ready=[false,false];
+  share();render();step();
 }
-const note=text=>log[0].lines.unshift(text);
+// Calls text for each player's point of view.
+const both=text=>[text(YOU),text(AI)];
+const note=text=>log[0].lines.unshift(both(text));
+const who=(q,view)=>q===view?'You':foe().The;
 function clearChoice(){chosen=mode=covering=null;discarding=new Set();}
 const champion=()=>score.findIndex(x=>x>=target);
 
-// Applies a move, records it, and marks the voters the AI changed since your last turn.
+// Marks the voters that are not as they were before the other player's move.
+function mark(before){g.board.forEach((t,i)=>{if(t!==before[i])changed.add(i);});}
+// Applies a move, records it, and marks the voters the other player changed since your last turn.
 function act(mv){
-  const q=g.turn,who=q===YOU?'You':'The AI',before=g.board.slice();
+  if(online&&!online.host)return ask(mv);
+  const q=g.turn,before=g.board.slice();
   apply(g,mv);
-  note(mv.swap?`${who} swapped a card.`:
-    mv.camp?`${who} campaigned: a ${nameOf(mv.t)} voter became ${nameOf(mv.to)}${mv.use===4?', using a joker':''}.`:
-    `${who} placed ${mv.t===4?`a joker as ${nameOf(mv.as)}`:`a ${nameOf(mv.t)} voter`}.`);
+  note(v=>mv.swap?`${who(q,v)} swapped a card.`:
+    mv.camp?`${who(q,v)} campaigned: a ${nameOf(mv.t)} voter became ${nameOf(mv.to)}${mv.use===4?', using a joker':''}.`:
+    `${who(q,v)} placed ${mv.t===4?`a joker as ${nameOf(mv.as)}`:`a ${nameOf(mv.t)} voter`}.`);
   if(q===YOU)changed=new Set();
-  else g.board.forEach((t,i)=>{if(t!==before[i])changed.add(i);});
+  else mark(before);
   clearChoice();
   if(over(g)){
-    result=tally(g.board,RULES.tie,g.deck);
+    result=tally(g.board,RULES.tie,g.deck);share(q);
     // People who ask for less motion go straight to the result.
     if(lessMotion())return finishCount();
     return showStage(FULL);
   }
-  render();step();
+  share(q);render();step();
 }
-function endDistrict(winner,text,end){done=true;score[winner]++;result.scorer=winner;note(text);log[0].end=end;}
+function endDistrict(winner,text,end){done=true;score[winner]++;result.scorer=winner;note(text);log[0].end=both(end);}
 
 // ---- The animated count ----
 function showStage(s){
@@ -88,7 +111,8 @@ function finishCount(){
   stage=lastStage();
   if(!done){
     const by=result.out===2?' by center squeeze':result.out===null?' with a majority':'';
-    endDistrict(result.w===2?ROYALTY:g.color.indexOf(result.w),`${SIDES[result.w]} won the district${by}.`,`${SIDES[result.w]} won${by}`);
+    endDistrict(result.w===2?ROYALTY:g.color.indexOf(result.w),()=>`${SIDES[result.w]} won the district${by}.`,()=>`${SIDES[result.w]} won${by}`);
+    save();
   }
   render();
 }
@@ -113,15 +137,16 @@ function slide(box,redraw,gap){
 }
 // Player q gives up the seat and discards the chosen cards. The next district refills the hand.
 function rebuild(q,cards){
+  if(online&&!online.host)return ask({rebuild:cards});
   const h=g.hands[q];
   g.out.push(...cards.map(i=>h[i]));g.hands[q]=h.filter((t,i)=>!cards.includes(i));
   result={quit:q};stage=null;clearChoice();
-  endDistrict(1-q,`${q===YOU?'You':'The AI'} rebuilt the party: gave up the seat and discarded ${some(cards.length,'card')}.`,
-    `${q===YOU?'You':'The AI'} rebuilt the party`);
-  render();
+  endDistrict(1-q,v=>`${who(q,v)} rebuilt the party: gave up the seat and discarded ${some(cards.length,'card')}.`,
+    v=>`${who(q,v)} rebuilt the party`);
+  share(q);render();
 }
 function step(){
-  if(done||result||g.turn!==AI)return;
+  if(online||done||result||g.turn!==AI)return;
   const game=g;
   setTimeout(()=>{
     if(game!==g||done||result)return;
@@ -144,16 +169,16 @@ function card(t,click){
   return e;
 }
 function render(){
-  const yours=!done&&!result&&g.turn===YOU,champ=champion();
+  const yours=!done&&!result&&g.turn===YOU&&(!online||online.up&&!online.sent),champ=champion();
   const legal=yours?moves(g):[];
   $('scores').replaceChildren(...[YOU,ROYALTY,AI].map(q=>{
     const side=q===ROYALTY?2:g.color[q];
     const pips=el('div','pips',...Array.from({length:target},(_,i)=>el('i',i<score[q]?'won':'')));
     pips.setAttribute('role','img');pips.setAttribute('aria-label',`${score[q]} of ${target} seats`);
-    return el('div','plate'+(done&&result.scorer===q?' scored':''),el('b','',q===ROYALTY?`Royalty ${SIGN[2]}`:`${q===YOU?'You':'AI'}: ${SIDES[side]} ${SIGN[side]}`),pips);
+    return el('div','plate'+(done&&result.scorer===q?' scored':''),el('b','',q===ROYALTY?`Royalty ${SIGN[2]}`:`${q===YOU?'You':foe().short}: ${SIDES[side]} ${SIGN[side]}`),pips);
   }));
   $('district').textContent=`District ${done?played():played()+1}`;
-  $('foe').textContent=`AI has ${some(g.hands[AI].length,'card')}, ${some(g.swaps[AI],'swap')} and ${some(g.camp[AI],'campaign')} left`;
+  $('foe').textContent=`${foe().short} has ${some(g.hands[AI].length,'card')}, ${some(g.swaps[AI],'swap')} and ${some(g.camp[AI],'campaign')} left`;
   renderBoard(legal);
   renderStatus(champ);
   renderTally();
@@ -161,7 +186,9 @@ function render(){
   $('skip').hidden=!counting()&&(done||!result);
   $('replay').hidden=!done||stage===null||counting();
   $('next').hidden=!done;
-  $('next').textContent=champ>=0?'New match':'Next district';
+  $('next').textContent=online?.ready[YOU]?`Waiting for ${foe().the}…`:champ<0?'Next district':online?'Rematch':'New match';
+  $('next').disabled=!!online&&(!online.up||online.ready[YOU]);
+  renderLine();
   renderLog();
   coach(yours);
 }
@@ -169,11 +196,11 @@ function render(){
 function renderLog(){
   const now=log[0],old=log.slice(1);
   $('logtitle').textContent=`What happened in district ${now.n}`;
-  $('log').replaceChildren(...now.lines.map(x=>el('li','',x)));
+  $('log').replaceChildren(...now.lines.map(x=>el('li','',x[0])));
   // Redraw these only when a district is added, so that the ones you opened stay open.
   if($('past').children.length!==old.length)$('past').replaceChildren(...old.map(d=>{
-    const list=el('ol','',...d.lines.map(x=>el('li','',x)));list.reversed=true;
-    return el('details','',el('summary','',el('b','',`District ${d.n}: `),d.end),list);
+    const list=el('ol','',...d.lines.map(x=>el('li','',x[0])));list.reversed=true;
+    return el('details','',el('summary','',el('b','',`District ${d.n}: `),d.end[0]),list);
   }));
 }
 // The card for the voter at position i on the table.
@@ -224,14 +251,15 @@ function renderBoard(legal){
   $('board').replaceChildren(...groups);
 }
 function renderStatus(champ){
-  let text;
+  let text;const{The,the}=foe();
   const fewest=result&&result.out!=null&&SIDES[result.out];
   if(!done&&result)text=[`All ${RULES.N} voters are in.`,'Counting first choices…',`Nobody has a majority. ${fewest} is eliminated.`,
     result.out===2?'Royals move to their own color…':`${fewest} voters move to Royalty…`][stage];
-  else if(!done)text=`${g.turn===AI?'The AI is thinking…':'Your turn.'} ${some(RULES.N-g.board.length,'voter')} to come.`;
-  else if(result.quit!==undefined)text=result.quit===YOU?'You rebuilt the party. The AI gets the seat.':'The AI rebuilt the party. You get the seat!';
-  else text=`${SIDES[result.w]} wins the district. ${['You get the seat!','The AI gets the seat.','Royalty gets the seat.'][result.scorer]}`;
-  if(champ>=0)text+=` ${['You win the match!','The AI wins the match.','Royalty wins the match, so you both lose.'][champ]}`;
+  else if(!done)text=`${g.turn===AI?`${The} is thinking…`:'Your turn.'} ${some(RULES.N-g.board.length,'voter')} to come.`;
+  else if(result.quit!==undefined)text=result.quit===YOU?`You rebuilt the party. ${The} gets the seat.`:`${The} rebuilt the party. You get the seat!`;
+  else text=`${SIDES[result.w]} wins the district. ${['You get the seat!',`${The} gets the seat.`,'Royalty gets the seat.'][result.scorer]}`;
+  if(champ>=0)text+=` ${['You win the match!',`${The} wins the match.`,'Royalty wins the match, so you both lose.'][champ]}`;
+  if(done&&online?.up&&online.ready[AI]&&!online.ready[YOU])text+=` ${The} is ready to go on.`;
   $('status').textContent=text;
   $('result').hidden=!done||result.quit!==undefined;
   if(!$('result').hidden)$('result').replaceChildren(...explain());
@@ -335,7 +363,7 @@ function campaigns(legal,use,t){
 }
 function hintFor(hand){
   const card=chosen===null?null:nameOf(hand[chosen]);
-  if(mode==='rebuild')return'Click the cards to discard. The AI gets this seat, and you draw back to 6.';
+  if(mode==='rebuild')return`Click the cards to discard. ${foe().The} gets this seat, and you draw back to 6.`;
   if(mode==='place')return'What does your joker become?';
   if(mode==='swap')return card?`Swap your ${card} for a new card?`:'Choose a card to swap. You can also click it in your hand.';
   if(mode==='camp')return covering!==null?`What should the ${nameOf(g.board[covering])} voter become?`:
@@ -370,7 +398,7 @@ function actionsFor(hand,legal,canCamp){
       'Discard a card and draw a new one. Once per district.',g.swaps[YOU]&&g.deck.length?t===null?start('swap'):swap:null),
     action('Campaign',!g.camp[YOU]?'Already used in this district.':!campable?`${t===null?'None of your cards':`Your ${nameOf(t)}`} can${t===null?'':'\'t'} cover a voter here.`:
       'Turn a placed voter into its neighbor by covering it with a card from your hand. Once per district.',campable?start('camp'):null),
-    action('Rebuild the party','Give the AI this seat and end the district. Discard any cards you like.',()=>{clearChoice();mode='rebuild';render();})];
+    action('Rebuild the party',`Give ${foe().the} this seat and end the district. Discard any cards you like.`,()=>{clearChoice();mode='rebuild';render();})];
 }
 
 // ---- Voting theory ----
@@ -444,7 +472,9 @@ function showLesson(k){
 
 // ---- Coach ----
 function coach(yours){
-  const active=$('coach').checked&&yours;
+  // Online, the host decides whether both players may use the coach.
+  const allowed=!online||online.coach,active=allowed&&$('coach').checked&&yours;
+  $('coach').parentElement.hidden=!allowed;
   $('advice').hidden=!active;
   const key=active?JSON.stringify([g.board,g.jk,g.hands[YOU],g.ply,played(),matches]):'';
   if(key===coachKey)return;
@@ -466,9 +496,10 @@ function describe(mv){
   return`Place ${mv.t===4?`a joker as ${nameOf(mv.as)}`:nameOf(mv.t)}`;
 }
 function showAdvice(a){
-  const verdict={thinking:'Checking whether this district is already decided…',locked:'You can force a win in this district, whatever the AI holds.',
-    doomed:'You can\'t force a win in this district, whatever the AI holds.'+(a.guard?' But you can keep the AI from scoring.':''),
-    uncertain:'This district depends on the AI\'s cards and choices.'}[a.verdict];
+  const{the,short}=foe();
+  const verdict={thinking:'Checking whether this district is already decided…',locked:`You can force a win in this district, whatever ${the} holds.`,
+    doomed:`You can't force a win in this district, whatever ${the} holds.`+(a.guard?` But you can keep ${the} from scoring.`:''),
+    uncertain:`This district depends on ${the}'s cards and choices.`}[a.verdict];
   const pct=x=>Math.round(x)+'%',{best}=a,lines=[el('p','',el('b','',`Best move: ${describe(best.mv)}. `),verdict)];
   // Say so when the match, not this district, is the reason.
   const local=a.rows.reduce((x,r)=>r.p[0]>x.p[0]?r:x);
@@ -477,20 +508,24 @@ function showAdvice(a){
   const body=el('tbody');
   for(const r of a.rows)body.append(el('tr',r===best?'best':'',el('td','',(r===best?'★ ':'')+describe(r.mv)),...r.p.map(x=>el('td','',pct(x))),el('td','',pct(r.m))));
   const group=el('th','','Wins this district'),whole=el('th','','You win the match');group.colSpan=3;whole.rowSpan=2;
-  const head=el('thead','',el('tr','',el('th'),group,whole),el('tr','',...['Move','You','Royalty','AI'].map(x=>el('th','',x))));
+  const head=el('thead','',el('tr','',el('th'),group,whole),el('tr','',...['Move','You','Royalty',short].map(x=>el('th','',x))));
   $('advice').replaceChildren(...lines,el('table','',head,body),
-    el('small','',`These are estimates against the ${level==='mc'?'Strong':'Simple'} AI. The match column counts the score and the cards you would keep. In close calls, the coach prefers placing a voter to using your swap, your campaign or a rebuild.`));
+    el('small','',`These are estimates against the ${level==='mc'?'Strong':'Simple'} AI${online?', so your friend may play differently':''}. The match column counts the score and the cards you would keep. In close calls, the coach prefers placing a voter to using your swap, your campaign or a rebuild.`));
 }
 
 $('coach').onchange=$('preview').onchange=()=>render();
 $('colors').replaceChildren(...[[0,SIGN[0],'Black'],[1,SIGN[1],'Red'],[null,'?','Random']].map(([color,symbol,name])=>{
-  const b=button('',()=>newMatch(color),`pick${color===null?'':` s${color}`}`);
+  const b=button('',()=>$('level').value==='friend'?hostMatch(color):newMatch(color),`pick${color===null?'':` s${color}`}`);
   const mark=el('span','',symbol);mark.setAttribute('aria-hidden','true');b.append(mark,el('b','',name));
   return b;
 }));
 $('new').onclick=()=>{showStart();$('colors').firstChild.focus();};
 $('back').onclick=showGame;
-$('next').onclick=()=>champion()>=0?$('new').onclick():nextDistrict();
+$('level').onchange=()=>{
+  const friend=$('level').value==='friend';
+  $('allowcoach').hidden=$('friendnote').hidden=!friend;$('rival').textContent=friend?THEM.friend.the:THEM.ai.the;
+};
+$('next').onclick=()=>online?setReady():champion()>=0?$('new').onclick():nextDistrict();
 document.querySelector('a[href="#rules"]').onclick=()=>{$('rules').open=true;};
 $('lessonback').onclick=()=>showLesson(lessonAt-1);
 $('lessonnext').onclick=()=>showLesson((lessonAt+1)%lesson.length);
@@ -501,4 +536,5 @@ $('examples').replaceChildren(lessonButtons([2,2,2,2,1,0,0,0,0])[0],lessonButton
 $('skip').onclick=finishCount;
 $('replay').onclick=()=>showStage(FULL);
 $('key').replaceChildren(...[...LINE,4].map(t=>card(t)));
-showStart();
+// A reloaded page can remember the old choice.
+$('level').onchange();

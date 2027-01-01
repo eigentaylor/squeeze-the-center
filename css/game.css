@@ -19,7 +19,7 @@ a { color: #a9b9e8; }
 p { margin: .5rem 0; }
 section, details { margin: .8rem 0; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 summary { font-weight: 600; cursor: pointer; }
-footer, #foe, #hint { color: var(--dim); font-size: .9rem; }
+footer, #foe, #hint, #friendnote, #meetnote { color: var(--dim); font-size: .9rem; }
 button, select { padding: .45rem .8rem; border: 1px solid #434b53; border-radius: 8px; background: #242a2f; color: var(--text); font: inherit; }
 button { cursor: pointer; }
 button:hover { border-color: var(--gold); }
@@ -51,6 +51,13 @@ button.main { border-color: var(--gold); background: var(--gold); color: #1a1508
 .pick.s1 { border-color: var(--red); color: var(--red); }
 .pick span { font-size: 3rem; line-height: 1.1; }
 .pick:hover { border-color: var(--gold); background: #fff; }
+
+/* Waiting for a friend, and trouble with the connection. */
+#invite { flex: 1 1 16rem; min-width: 0; max-width: 34rem; padding: .45rem .8rem; border: 1px solid #434b53; border-radius: 8px; background: var(--page); color: var(--text); font: inherit; }
+#meetstatus { font-weight: 600; }
+#meetstatus:empty { display: none; }
+#meetnote { max-width: 46rem; margin-top: 1rem; }
+#line { margin: .8rem 0; padding: .5rem .8rem; border-left: 4px solid #c96a6a; background: #2c1d1e; }
 
 /* Seats won, one pip per seat needed. */
 #scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin: .8rem 0; }

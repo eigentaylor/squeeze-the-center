@@ -100,6 +100,27 @@ function imagine(g,p){
   shuffle(pool);const s=clone(g);
   s.hands[1-p]=pool.splice(0,g.hands[1-p].length);s.deck=pool.slice(0,g.deck.length);return s;
 }
+// The game as player p may see it, from their side: player 0 is p. Every card they can't see is redealt at random,
+// including what the other player swapped away, so this is safe to send to p.
+function viewFor(g,p){
+  const s=imagine(g,p),q=1-p,rest=fullDeck(g.cfg.K,g.cfg.J);
+  for(const t of[...g.phys,...s.hands[p],...s.hands[q],...g.gone[p],...g.out,...s.deck])rest.splice(rest.indexOf(t),1);
+  s.gone[q]=rest;
+  if(p)for(const k of['color','hands','gone','swaps','camp'])s[k]=[s[k][1],s[k][0]];
+  if(p){s.turn=1-s.turn;s.first=1-s.first;}
+  return s;
+}
+// The move that x asks for, if the player whose turn it is can make it, or else null. x can be anything.
+function checkMove(g,x){
+  if(!x||typeof x!=='object')return null;
+  if(x.rebuild!==undefined){
+    const r=x.rebuild,n=g.hands[g.turn].length;
+    return Array.isArray(r)&&new Set(r).size===r.length&&r.every(i=>Number.isInteger(i)&&i>=0&&i<n)?{rebuild:r}:null;
+  }
+  const m=moves(g).find(m=>['t','as','to','use'].every(k=>m[k]===x[k])&&!m.swap===!x.swap&&!m.camp===!x.camp);
+  if(!m||!m.camp||x.at==null)return m||null;
+  return g.board[x.at]===m.t&&Number.isInteger(x.at)?{...m,at:x.at}:null;
+}
 const kept=(h,c)=>h.reduce((x,t)=>x+(t===4?1:t&1?0:(t>>1)===c?1:-1),0);
 function chooseMove(g,level,samples){
   const p=g.turn,c=g.color[p],tie=g.cfg.tie;

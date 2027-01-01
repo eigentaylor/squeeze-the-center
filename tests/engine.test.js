@@ -111,3 +111,49 @@ test('the coach never rebuilds when that loses the match, and finds the winning 
   let last;coachTurns(h,0,x=>{last=x;},{target:3,score:[0,0,0],level:'greedy'});
   assert.equal(last.verdict,'locked');assert.equal(last.best.mv.t,R);assert.equal(DRAW,0);
 });
+// Plays random legal moves, and calls each(g) before every one.
+function wander(each,districts=40){
+  let g=newGame(CFG,0);
+  for(let d=0;d<districts;d++){
+    while(!over(g)){each(g);const m=moves(g);apply(g,m[Math.random()*m.length|0]);}
+    each(g);g=nextGame(g,d%2);
+  }
+}
+test('the view for a friend shows their side and nothing they should not know',()=>{
+  const seen=[{},{}];
+  wander(g=>{
+    const before=JSON.stringify(g);
+    for(const p of[0,1]){
+      const v=viewFor(g,p),q=1-p;
+      assert.equal(JSON.stringify(g),before);
+      assert.equal(cards(v),cards(g));
+      assert.deepEqual([v.board,v.jk,v.phys,v.out,v.ply],[g.board,g.jk,g.phys,g.out,g.ply]);
+      assert.deepEqual([v.hands[0],v.gone[0],v.color[0],v.swaps[0],v.camp[0]],[g.hands[p],g.gone[p],g.color[p],g.swaps[p],g.camp[p]]);
+      assert.deepEqual([v.hands[1].length,v.gone[1].length,v.deck.length,v.color[1],v.swaps[1],v.camp[1]],[g.hands[q].length,g.gone[q].length,g.deck.length,g.color[q],g.swaps[q],g.camp[q]]);
+      assert.equal(v.turn,g.turn===p?0:1);assert.equal(v.first,g.first===p?0:1);
+      // Change only the hidden cards: the view must come out the same way for the same random numbers.
+      const pool=[...g.hands[q],...g.gone[q],...g.deck];shuffle(pool);
+      const other=clone(g);other.hands[q]=pool.splice(0,g.hands[q].length);other.gone[q]=pool.splice(0,g.gone[q].length);other.deck=pool;
+      const real=Math.random,fixed=f=>{let n=7;Math.random=()=>(n=n*16807%2147483647)/2147483647;try{return JSON.stringify(f());}finally{Math.random=real;}};
+      assert.equal(fixed(()=>viewFor(g,p)),fixed(()=>viewFor(other,p)));
+    }
+  });
+});
+test('a friend can only make legal moves',()=>{
+  wander(g=>{
+    if(over(g))return;
+    const same=JSON.stringify(g);
+    for(const m of moves(g)){
+      assert.deepEqual(checkMove(g,JSON.parse(JSON.stringify(m))),m);
+      assert.deepEqual(checkMove(g,JSON.parse(JSON.stringify({...m,at:null}))),m);
+    }
+    const absent=[0,1,2,3,4].find(t=>!g.hands[g.turn].includes(t)),n=g.hands[g.turn].length;
+    for(const bad of[null,undefined,3,'x',[],{},{t:9},{t:'0'},{t:absent,swap:false},{t:4,swap:false},{rebuild:null},{rebuild:[n]},{rebuild:[0,0]},{rebuild:['0']},{rebuild:[-1]},{rebuild:[.5]}])
+      assert.equal(checkMove(g,bad),null);
+    const c=moves(g).find(m=>m.camp);
+    if(c){for(const at of['0',-1,99,.5,'length',g.board.findIndex(t=>t!==c.t)])assert.equal(checkMove(g,{...c,at}),null);
+      const at=g.board.lastIndexOf(c.t);assert.deepEqual(checkMove(g,{...c,at}),{...c,at});}
+    assert.deepEqual(checkMove(g,{rebuild:[0]}),{rebuild:[0]});
+    assert.equal(JSON.stringify(g),same);
+  });
+});
