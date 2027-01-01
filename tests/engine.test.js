@@ -31,6 +31,22 @@ test('the running count matches the real one, and handles ties on a partial dist
   assert.deepEqual(now([B,1],[R,1]),[-1,2]);          // dead heat
   assert.deepEqual(now([B,1],[R,1],[RR,2]),[2,-1]);   // the colors tie for fewest
 });
+test('after any center squeeze, Royalty wins if enough losing voters rank it first',()=>{
+  let squeezes=0,backfires=0;
+  for(let b=0;b<=9;b++)for(let rb=0;b+rb<=9;rb++)for(let r=0;b+rb+r<=9;r++){
+    const c=many([B,b],[RB,rb],[R,r],[RR,9-b-rb-r]),t=tally(c,'royal'),x=squeezeLessons(c);
+    assert.equal(x!==null,t.out===2);
+    if(!x)continue;
+    squeezes++;
+    const after=tally(switchVoters(c,2*x.l,2*x.l+1,x.swing),'royal');
+    assert.deepEqual([after.w,after.out],[2,x.l]);
+    assert.ok(x.swing<=2);
+    // Ranking the winner higher makes it lose exactly when there is a three-way tie.
+    assert.equal(x.backfire,t.f.every(n=>n===3));
+    if(x.backfire){backfires++;const up=tally(switchVoters(c,2*x.l,2*x.w,1),'royal');assert.deepEqual([up.w,up.out],[2,x.l]);}
+  }
+  assert.ok(squeezes>backfires&&backfires>0);
+});
 test('turns go A BB AA BB AA B',()=>{
   const g={cfg:CFG,first:0};
   assert.equal([0,1,2,3,4,5,6,7].map(p=>turnAt(g,p)).join(''),'01100110');

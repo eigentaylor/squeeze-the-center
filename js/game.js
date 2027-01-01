@@ -69,7 +69,7 @@ function act(mv){
   if(over(g)){
     result=tally(g.board,RULES.tie,g.deck);
     // People who ask for less motion go straight to the result.
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return finishCount();
+    if(lessMotion())return finishCount();
     return showStage(FULL);
   }
   render();step();
@@ -79,7 +79,7 @@ function endDistrict(winner,text,end){done=true;score[winner]++;result.scorer=wi
 // ---- The animated count ----
 function showStage(s){
   clearTimeout(countTimer);
-  slide(()=>{stage=s;render();});
+  slide($('board'),()=>{stage=s;render();},s===MOVED?150:0);
   countTimer=setTimeout(()=>counting()?showStage(stage+1):finishCount(),PAUSE[s]);
 }
 // Jumps to the end of the count. The first time, this is also when the seat is won.
@@ -92,9 +92,11 @@ function finishCount(){
   }
   render();
 }
-// Redraws the table, then slides each voter from where it was to where it is now.
-function slide(redraw){
-  const at=()=>new Map([...document.querySelectorAll('#board [data-voter]')].map(e=>[e.dataset.voter,e]));
+const lessMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Redraws the voters in box, then slides each one from where it was to where it is now, `gap` ms apart.
+function slide(box,redraw,gap){
+  if(lessMotion())return redraw();
+  const at=()=>new Map([...box.querySelectorAll('[data-voter]')].map(e=>[e.dataset.voter,e]));
   const from=new Map([...at()].map(([i,e])=>[i,e.getBoundingClientRect()]));
   redraw();
   // Read every new position before animating any of them.
@@ -106,7 +108,7 @@ function slide(redraw){
     const x=a.left-b.left,y=a.top-b.top;
     if(Math.abs(x)+Math.abs(y)<1)continue;
     e.animate([{transformOrigin:'0 0',transform:`translate(${x}px,${y}px) scale(${a.width/b.width},${a.height/b.height})`,zIndex:2},
-      {transformOrigin:'0 0',transform:'none',zIndex:2}],{duration:700,delay:stage===MOVED?150*late++:0,easing:'ease-in-out',fill:'backwards'});
+      {transformOrigin:'0 0',transform:'none',zIndex:2}],{duration:700,delay:gap*late++,easing:'ease-in-out',fill:'backwards'});
   }
 }
 // Player q gives up the seat and discards the chosen cards. The next district refills the hand.
@@ -181,22 +183,26 @@ function voter(i,click){
   return e;
 }
 // The count with the cards themselves: a lane for each side, with a line where a majority starts.
-function lanes(){
-  const{out}=result,moved=stage===MOVED,all=[...g.board.keys()];
+// make(i) draws voter i, where[i] is its lane, and the voters in `late` go last. gone is a side that is out, if any.
+function lanes({make,where,late=new Set(),gone=null,goneText='eliminated',won=null}){
+  const all=[...where.keys()];
   return el('div','lanes',...[1,2,0].map(side=>{
-    const stay=all.filter(i=>first(g.board[i])===side&&!(moved&&side===out));
-    const came=moved&&side!==out?all.filter(i=>first(g.board[i])===out&&second(g.board[i])===side):[];
-    const track=el('div','track');
-    for(const i of stay)track.append(voter(i));
-    for(const i of came){const e=voter(i);e.classList.add('moved');track.append(e);}
+    const here=all.filter(i=>where[i]===side),cards=[...here.filter(i=>!late.has(i)),...here.filter(i=>late.has(i))];
+    const track=el('div','track',...cards.map(make));
     while(track.children.length<RULES.N)track.append(el('span'));
-    const gone=side===out&&stage>=OUT,won=side===result.w&&done&&!counting();
-    return el('div',`lane${gone?' gone':''}${won?' won':''}`,
-      el('div','who',el('b','',SIDES[side]),el('span','',gone?'eliminated':won?`${stay.length+came.length}, wins`:String(stay.length+came.length))),track);
+    const n=String(cards.length);
+    return el('div',`lane${side===gone?' gone':''}${side===won?' won':''}`,
+      el('div','who',el('b','',SIDES[side]),el('span','',side===gone?goneText:side===won?`${n}, wins`:n)),track);
   }));
 }
+function countLanes(){
+  const{out}=result,moves=t=>stage===MOVED&&first(t)===out;
+  const late=new Set([...g.board.keys()].filter(i=>moves(g.board[i])));
+  return lanes({where:g.board.map(t=>moves(t)?second(t):first(t)),late,gone:stage>=OUT?out:null,won:done&&!counting()?result.w:null,
+    make:i=>{const e=voter(i);if(late.has(i))e.classList.add('moved');return e;}});
+}
 function renderBoard(legal){
-  if(stage!==null&&stage>=FIRST)return $('board').replaceChildren(lanes());
+  if(stage!==null&&stage>=FIRST)return $('board').replaceChildren(countLanes());
   const use=mode==='camp'&&chosen!==null?g.hands[YOU][chosen]:null;
   const groups=LINE.map(kind=>{
     const group=el('div','group');
@@ -230,6 +236,8 @@ function renderStatus(champ){
   $('status').textContent=text;
   $('result').hidden=!done||result.quit!==undefined;
   if(!$('result').hidden)$('result').replaceChildren(...explain());
+  const learn=$('result').hidden||counting()?[]:lessonButtons(g.board.slice());
+  $('lessons').hidden=!learn.length;$('lessons').replaceChildren(...learn);
 }
 // Says how the count picked the winner.
 function explain(){
@@ -240,7 +248,7 @@ function explain(){
   return[
     el('p','',`Nobody has a majority. Royalty ${tied?'ties for':'has'} the fewest first choices and is eliminated. Royals move to their own color, and ${SIDES[w]} beats ${SIDES[1-w]} ${result.fin[w]}–${result.fin[1-w]}.`),
     // Without a majority, each color has at most 4 first choices, and everyone else prefers Royalty to it.
-    el('p','squeeze',el('b','','Center squeeze! '),`One-on-one, Royalty would have beaten Black ${n-f[0]}–${f[0]} and Red ${n-f[1]}–${f[1]}.`)];
+    el('p','squeeze',el('b','','Center squeeze! '),`One-on-one, Royalty would have beaten Black ${n-f[0]}–${f[0]} and Red ${n-f[1]}–${f[1]}, but it was eliminated before its support could be counted.`)];
 }
 function count(title){
   const box=el('div','count',el('h3','',title));
@@ -329,6 +337,12 @@ function hintFor(hand){
     card?`Click an outlined voter to cover it with your ${card}.`:'Click the card you want to campaign with.';
   return card?`You picked your ${card}. Choose what to do with it.`:'Click a card, then choose what to do with it.';
 }
+// A button that says what it does. Without run, it is unavailable.
+function action(title,text,run,cls=''){
+  const b=button('',run,`action ${cls}`.trim());
+  b.append(el('b','',title),el('span','',text));b.disabled=!run;
+  return b;
+}
 // Nothing happens on the first click: every move takes a card and then an action, or an action and then a card.
 function actionsFor(hand,legal,canCamp){
   const t=chosen===null?null:hand[chosen],cancel=button('Cancel',()=>{clearChoice();render();});
@@ -339,7 +353,6 @@ function actionsFor(hand,legal,canCamp){
   if(mode==='swap'){const b=button('Swap it',swap,'main');b.disabled=t===null;return[b,cancel];}
   if(mode==='camp')return covering===null?[cancel]:
     [...legal.filter(m=>m.camp&&m.t===g.board[covering]&&m.use===4).map(m=>button(KINDS[m.to],()=>act({...m,at:covering}),'main')),cancel];
-  const action=(title,text,run,cls='')=>{const b=button('',run,`action ${cls}`.trim());b.append(el('b','',title),el('span','',text));b.disabled=!run;return b;};
   const campable=t===null?legal.some(m=>m.camp):canCamp(t);
   return[
     action('Place',t===null?'Add a voter to the district. Click a card first.':t===4?'Add your joker to the district as any voter.':`Add your ${nameOf(t)} to the district.`,
@@ -349,6 +362,69 @@ function actionsFor(hand,legal,canCamp){
     action('Campaign',!g.camp[YOU]?'Already used in this district.':!campable?`${t===null?'None of your cards':`Your ${nameOf(t)}`} can${t===null?'':'\'t'} cover a voter here.`:
       'Turn a placed voter into its neighbor by covering it with a card from your hand. Once per district.',campable?start('camp'):null),
     action('Rebuild the party','Give the AI this seat and end the district. Discard any cards you like.',()=>{clearChoice();mode='rebuild';render();})];
+}
+
+// ---- Voting theory ----
+const WORDS=['No','One','Two','Three'],people=(n,side)=>`${WORDS[n]} ${SIDES[side]} voter${n===1?'':'s'}`;
+const midText=text=>text[0].toLowerCase()+text.slice(1);
+// What can be learned from this full district, as buttons.
+function lessonButtons(board){
+  const x=squeezeLessons(board);
+  if(!x)return[];
+  const W=SIDES[x.w],out=[action('Why did Royalty lose?',`See its hidden support, and how ${midText(people(x.swing,x.l))} could have changed the winner.`,()=>openLesson('Why did Royalty lose?',hiddenSupport(board,x)))];
+  if(x.backfire)out.push(action(`How a vote for ${W} can hurt ${W}`,`See ${W} lose this election by gaining a first choice.`,()=>openLesson(`How a vote for ${W} can hurt ${W}`,backfire(board,x))));
+  return out;
+}
+// Each step is a scene for lanes(), with a heading and text. ballots are the voters, and switched marks those who changed.
+function hiddenSupport(board,{w,l,swing}){
+  const{f,fin}=tally(board,'royal'),n=board.length,W=SIDES[w],L=SIDES[l],after=switchVoters(board,2*l,2*l+1,swing);
+  const switched=new Set([...board.keys()].filter(i=>board[i]!==after[i])),left=f[l]-swing;
+  // Head to head, a color keeps only the voters who rank it first. Everyone else prefers Royalty.
+  const duel=(c,head,text)=>({ballots:board,where:board.map(t=>t===2*c?c:2),gone:1-c,goneText:'left out',won:2,head,text});
+  return[
+    {ballots:board,where:board.map(first),gone:2,head:'What the count saw',
+      text:`Ranked-choice voting only looks at your top choice in each round. ${f[2]===f[l]?`Royalty tied for the fewest, with ${f[2]} of ${n}`:`Just ${f[2]} of ${n} voters put Royalty first`}, so it was eliminated, and ${W} went on to beat ${L} ${fin[w]}–${fin[l]}. But look at the small symbols: all ${n-f[2]} other voters put Royalty second. Ranked-choice voting does not look at any other part of your ballot unless your top choice is eliminated.`},
+    duel(w,`Royalty against ${W}`,`Leave ${L} out, and each voter goes to whichever of the two they prefer. Every ${L} voter prefers Royalty to ${W}, so Royalty wins ${n-f[w]}–${f[w]}.`),
+    duel(l,`Royalty against ${L}`,`Royalty also beats ${L}, ${n-f[l]}–${f[l]}. A candidate who beats every rival one-on-one is called the Condorcet winner. Here that's Royalty, and it was the first one eliminated.`),
+    {ballots:after,where:after.map(first),switched,gone:l,head:`What if ${midText(people(swing,l))} had switched?`,
+      text:`${W} is their last choice. Suppose they rank Royalty first, ahead of ${L}. Now ${L} has the fewest first choices, so ${L} is eliminated instead.`},
+    {ballots:after,where:after.map(t=>first(t)===l?2:first(t)),switched,late:new Set([...after.keys()].filter(i=>first(after[i])===l||switched.has(i))),gone:l,won:2,head:'Royalty wins',
+      text:`The other ${left} ${L} voter${left===1?' moves':'s move'} to Royalty too, and it beats ${W} ${n-f[w]}–${f[w]}. By not voting for their favorite, ${swing===1?'that voter gets their':'those voters get their'} second choice instead of their last. Voting theorists call this favorite betrayal.`}];
+}
+function backfire(board,{w,l}){
+  const{f,fin}=tally(board,'royal'),n=board.length,W=SIDES[w],L=SIDES[l],after=switchVoters(board,2*l,2*w,1);
+  const switched=new Set([...board.keys()].filter(i=>board[i]!==after[i]));
+  const now=tally(after,'royal').f;
+  return[
+    {ballots:board,where:board.map(first),gone:2,head:'A three-way tie',
+      text:`Each side has ${f[2]} first choices. Ties go against Royalty in this game, so it is eliminated, and ${W} beats ${L} ${fin[w]}–${fin[l]}.`},
+    {ballots:after,where:after.map(first),switched,gone:l,head:`One ${L} voter moves ${W} to first place`,
+      text:`Nobody else changes. ${W} now has ${now[w]} first choices, which looks like good news. But ${L} is down to ${now[l]}, so ${L} is eliminated instead of Royalty.`},
+    {ballots:after,where:after.map(t=>first(t)===l?2:first(t)),switched,late:new Set([...after.keys()].filter(i=>first(after[i])===l||switched.has(i))),gone:l,won:2,head:`${W} loses`,
+      text:`The other ${L} voters move to Royalty, which beats ${W} ${n-now[w]}–${now[w]}. ${W} won before, and lost only because a voter ranked it higher. This is called a monotonicity failure.`}];
+}
+let lesson=null,lessonAt=0;
+function openLesson(title,steps){
+  lesson=steps;$('lessontitle').textContent=title;$('scene').replaceChildren();
+  showLesson(0);$('lesson').showModal();$('lessonnext').focus();
+}
+function showLesson(k){
+  lessonAt=k;
+  const{ballots,switched=new Set(),late=switched,head,text}=lesson[k],scene=lesson[k];
+  const make=i=>{
+    const e=card(ballots[i]);e.dataset.voter=i;
+    if(switched.has(i)){
+      e.classList.add('switched');e.append(el('span','badge','⇄'));
+      // A voter who moved the rival color up still prefers their old favorite to Royalty.
+      if(!roy(ballots[i])){const s=1-col(ballots[i]);e.querySelector('.second').replaceChildren('→ ',sign(s));e.setAttribute('aria-label',`Switched: votes ${SIDES[1-s]}, then ${SIDES[s]}`);}
+    }else if(scene.late&&late.has(i))e.classList.add('moved');
+    return e;
+  };
+  slide($('scene'),()=>$('scene').replaceChildren(lanes({...scene,late,make})),60);
+  $('lessonstep').textContent=`${k+1} of ${lesson.length}`;
+  $('lessontext').replaceChildren(el('h3','',head),el('p','',text));
+  $('lessonback').disabled=k===0;
+  $('lessonnext').textContent=k===lesson.length-1?'Start over':'Next';
 }
 
 // ---- Coach ----
@@ -389,6 +465,12 @@ $('new').onclick=()=>{showStart();$('colors').firstChild.focus();};
 $('back').onclick=showGame;
 $('next').onclick=()=>champion()>=0?$('new').onclick():nextDistrict();
 document.querySelector('a[href="#rules"]').onclick=()=>{$('rules').open=true;};
+$('lessonback').onclick=()=>showLesson(lessonAt-1);
+$('lessonnext').onclick=()=>showLesson((lessonAt+1)%lesson.length);
+$('lessonclose').onclick=()=>$('lesson').close();
+// A click outside the box closes it.
+$('lesson').onclick=e=>{const b=$('lesson').getBoundingClientRect();if(e.target===$('lesson')&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))$('lesson').close();};
+$('examples').replaceChildren(lessonButtons([2,2,2,2,1,0,0,0,0])[0],lessonButtons([2,2,2,1,3,1,0,0,0])[1]);
 $('skip').onclick=finishCount;
 $('replay').onclick=()=>showStage(FULL);
 $('key').replaceChildren(...[...LINE,4].map(t=>card(t)));

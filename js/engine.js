@@ -280,6 +280,22 @@ function countNow(cards){
   const w=[1,2,4].indexOf(winners(cards,'royal')),max=Math.max(...f),min=Math.min(...f),last=[0,1,2].filter(i=>f[i]===min);
   return{f,w,out:max>cards.length/2?null:last.includes(2)?2:last.length>1?-1:last[0]};
 }
+// What a center squeeze can teach, or null if this full district wasn't one. w won and l is the other color.
+// swing: how many of l's voters had to rank Royalty first for it to win, instead of l's rival.
+// backfire: whether w would have lost if one of l's voters had ranked w first. Only a 3-3-3 tie does this.
+function squeezeLessons(cards){
+  const{w,out}=tally(cards,'royal');
+  if(out!==2)return null;
+  const l=1-w,winner=(k,to)=>tally(switchVoters(cards,2*l,to,k),'royal').w;
+  let swing=1;while(winner(swing,2*l+1)!==2)swing++;
+  return{w,l,swing,backfire:winner(1,2*w)!==w};
+}
+// The same voters, except that the last k of type `from` now vote as type `to`.
+function switchVoters(cards,from,to,k){
+  const a=cards.slice();
+  for(let i=a.length-1;i>=0&&k>0;i--)if(a[i]===from){a[i]=to;k--;}
+  return a;
+}
 // Cards player me cannot see, as counts by type.
 function unseen(g,me){
   const c=counts(fullDeck(g.cfg.K,g.cfg.J));

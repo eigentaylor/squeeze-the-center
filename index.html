@@ -15,7 +15,7 @@
 <main>
 <header>
   <h1>Squeeze the Center</h1>
-  <nav><button id="new" hidden>New match</button> <a href="#rules">Rules</a> <a href="lab.html">Lab</a></nav>
+  <nav><button id="new" hidden>New match</button> <a href="#rules">Rules</a> <a href="lab.html">Lab</a> <a href="https://electorama.com/2026/squeezed/">Original by Rob Lanphier</a></nav>
 </header>
 
 <section id="start" aria-labelledby="starttitle">
@@ -24,7 +24,7 @@
   <div id="colors"></div>
   <div class="settings">
     <label>First to <select id="target"><option value="2">2 seats</option><option value="3" selected>3 seats</option><option value="4">4 seats</option><option value="5">5 seats</option></select></label>
-    <label>Opponent <select id="level"><option value="mc">Strong AI</option><option value="greedy">Simple AI</option></select></label>
+    <label>Opponent <select id="level"><option value="greedy" selected>Simple AI</option><option value="mc">Strong AI</option></select></label>
     <button id="back" hidden>Back to your match</button>
   </div>
 </section>
@@ -40,6 +40,7 @@
   <p id="status" role="status"></p>
   <div id="result" hidden></div>
   <div class="actions"><button id="skip" hidden>Skip the count</button><button id="next" class="main" hidden>Next district</button><button id="replay" hidden>Replay the count</button></div>
+  <div id="lessons" class="choices" hidden></div>
 </section>
 
 <section aria-labelledby="handtitle">
@@ -88,6 +89,9 @@
     <li>Otherwise, if Royalty has the fewest first choices (ties included), it is eliminated. Royals go to their color, and the color with more voters wins. This is a <b>center squeeze</b>.</li>
     <li>Otherwise, the color with the fewest is eliminated, its voters go to Royalty, and Royalty wins.</li>
   </ol>
+  <h3>Voting theory</h3>
+  <p>After a center squeeze, the game offers short demonstrations of what the count missed. You can see examples here.</p>
+  <div id="examples" class="choices"></div>
   <h3>Between districts</h3>
   <p>The winner gets 1 seat. Keep your hand and draw back to 6. You take turns opening, and swaps and campaigns reset.</p>
   <h3>Strategy</h3>
@@ -102,6 +106,13 @@
   <p><b>Squeeze the Center</b> © 2026 eigentaylor. A modified version of <a href="https://electorama.com/2026/squeezed/"><i>Squeezed!</i></a> © 2026 Rob Lanphier, who created the original game.</p>
   <p>Free software with no warranty. You can share and change it under the <a href="LICENSE">GNU Affero General Public License</a>, version 3 or later, if you keep the credit to Rob Lanphier. <a href="https://github.com/eigentaylor/squeeze-the-center">Source code</a></p>
 </footer>
+
+<dialog id="lesson" aria-labelledby="lessontitle">
+  <div class="bar"><h2 id="lessontitle"></h2><span id="lessonstep"></span></div>
+  <div id="scene"></div>
+  <div id="lessontext" aria-live="polite"></div>
+  <div class="actions"><button id="lessonback">Back</button><button id="lessonnext" class="main">Next</button><button id="lessonclose">Close</button></div>
+</dialog>
 </main>
 <script src="js/engine.js"></script>
 <script src="js/coach.js"></script>
