@@ -155,7 +155,10 @@ tr.best { font-weight: 700; }
 #advice th { vertical-align: bottom; }
 #advice thead tr:first-child th:not([rowspan]) { border-bottom: 0; }
 #advice th[rowspan], #advice td:last-child { width: 6rem; }
-#advice small { color: var(--dim); }
+#advice .hint { color: var(--dim); font-size: .9rem; }
+#advice > p { max-width: 46rem; }
+#advice details { margin: 0; padding: .2rem 0; border: 0; border-radius: 0; }
+#advice summary { font-weight: 400; }
 
 @media (max-width: 36rem) {
   main { padding: .6rem; }

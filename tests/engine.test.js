@@ -111,6 +111,44 @@ test('the coach never rebuilds when that loses the match, and finds the winning 
   let last;coachTurns(h,0,x=>{last=x;},{target:3,score:[0,0,0],level:'greedy'});
   assert.equal(last.verdict,'locked');assert.equal(last.best.mv.t,R);assert.equal(DRAW,0);
 });
+// The position that the coach's explanations were designed on: you are Black, with a poor hand, and open the district.
+function poorHand(){
+  const g=newGame(CFG,0);g.color=[0,1];g.board=[RR];g.phys=[RR];g.jk=[false];g.hands[0]=[R,R,B,R,RR,B];
+  const pool=fullDeck(CFG.K,CFG.J);for(const t of[RR,...g.hands[0]])pool.splice(pool.indexOf(t),1);
+  shuffle(pool);g.hands[1]=pool.splice(0,6);g.deck=pool;return g;
+}
+const explained=(g,match)=>{const r=rateAll(g,0,Array.from({length:800},()=>imagine(g,0)),match);return{...r,why:explain(r.rows,r.best,r.plan,null)};};
+test('the coach explains giving up a district to keep Royalty out and save better cards',()=>{
+  const{best,why,plan}=explained(poorHand(),{target:3,score:[1,0,0],level:'greedy'});
+  assert.equal(best.mv.camp,true);assert.equal(why.kind,'trade');assert.equal(why.rival.mv.swap,true);
+  assert.ok(why.chance<25&&why.rebuildTop);
+  assert.ok(plan.worth[1]<plan.worth[2]&&why.parts.includes('royalty')&&best.p[1]<why.rival.p[1]);
+  const card=why.parts.find(x=>x.card!==undefined);
+  assert.equal(card.card,2);assert.ok(card.now<card.then); // fewer Reds left
+});
+test('every explanation is complete, and true of the numbers it is about',()=>{
+  const kinds=new Set();
+  for(const level of['greedy','mc'])for(let d=0;d<12;d++){
+    let g=newGame(CFG,d%2);const match={target:3,score:[0,0,0].map(()=>Math.random()*3|0),level};
+    while(!over(g)){
+      if(g.turn===0){
+        const{rows,best,why,plan}=explained(g,match),has=x=>why.parts.includes(x),r=why.rival;kinds.add(why.kind);
+        assert.ok(['rebuild','only','flat','save','wins','trade','edge','even'].includes(why.kind));
+        assert.ok(!['rebuild','save','trade','edge','even'].includes(why.kind)||r&&r!==best);
+        assert.equal(why.parts.length>0,why.kind==='trade'||why.kind==='edge');
+        if(why.kind==='save')assert.ok(isPlace(best)&&!isPlace(r));
+        if(why.kind==='trade')assert.ok(r.p[0]-best.p[0]>=3&&best.m>=r.m);
+        if(why.kind==='wins')assert.ok(rows.every(x=>x===best||x.p[0]<=best.p[0]-3));
+        if(has('win'))assert.ok(best.p[0]>r.p[0]);
+        if(has('royalty'))assert.ok(plan.worth[1]>plan.worth[2]?best.p[1]>r.p[1]&&best.p[2]<r.p[2]:best.p[1]<r.p[1]);
+        assert.deepEqual(why.ends,[match.score[0]===2,match.score[2]===2,match.score[1]===2]);
+        structuredClone({rows,best,why}); // it has to reach the page from the worker
+      }
+      const m=moves(g);apply(g,m[Math.random()*m.length|0]);
+    }
+  }
+  assert.ok(kinds.size>=4,[...kinds].join());
+});
 // Plays random legal moves, and calls each(g) before every one.
 function wander(each,districts=40){
   let g=newGame(CFG,0);

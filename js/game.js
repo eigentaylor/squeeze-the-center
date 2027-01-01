@@ -495,22 +495,69 @@ function describe(mv){
   if(mv.swap)return`Swap your ${nameOf(mv.t)}`;
   return`Place ${mv.t===4?`a joker as ${nameOf(mv.as)}`:nameOf(mv.t)}`;
 }
+// The same as describe, to go inside a sentence.
+function doing(mv){
+  if(mv.camp)return`campaigning (${nameOf(mv.t)} becomes ${nameOf(mv.to)}${mv.use===4?', with a joker':''})`;
+  if(mv.swap)return`swapping your ${nameOf(mv.t)}`;
+  return`placing a ${mv.t===4?`joker as ${nameOf(mv.as)}`:nameOf(mv.t)}`;
+}
+const pct=x=>Math.round(x)+'%',capital=s=>s[0].toUpperCase()+s.slice(1);
+// How this district looks, and why the coach picks this move. explain() in the engine says what each part of why means.
+function reasons({best,verdict,why}){
+  const{the}=foe(),{kind,rival,parts,close,chance,ends}=why,[,roy,loss]=why.worth.map(x=>100*x),looks=[],out=[];
+  const versus=(a,b)=>`${pct(a)} of the time, not ${pct(b)}`;
+  if(kind==='locked')return[`You can force a win in this district, whatever ${the} holds.`,ends[0]?'This move keeps that certain, and it wins you the match.':'This move keeps that certain.'];
+  // How this district looks, and what is at stake when it can end the match.
+  if(verdict==='doomed')looks.push(`You can't win this district unless ${the} slips up${chance>=1?`, and your best chance of that is about ${pct(chance)}`:''}.`);
+  else if(chance<25)looks.push(`You probably won't win this district: your best chance is about ${pct(chance)}.`);
+  if(ends[1]&&ends[2])looks.push(ends[0]?'It decides the match: if you don\'t win it, you lose.':'If you don\'t win it, you lose the match.');
+  else{
+    if(ends[2])looks.push(`Don't let ${the} take this seat, or you lose the match.`);
+    else if(ends[1])looks.push('Don\'t let Royalty take this seat, or you both lose the match.');
+    if(ends[0]&&chance>=25)looks.push('Winning it wins you the match.');
+  }
+  // Whether you get another turn in this district after placing a voter now, if everyone just places.
+  const again=Array.from({length:g.cfg.N-g.board.length-1},(x,i)=>turnAt(g,g.ply+1+i)).includes(YOU);
+  const reason={
+    royalty:()=>best.p[1]<rival.p[1]?`Royalty wins less often (${versus(best.p[1],rival.p[1])})`:`${the} wins less often (${versus(best.p[2],rival.p[2])}), because Royalty takes more of those seats`,
+    win:()=>`it wins this district more often (${versus(best.p[0],rival.p[0])})`,
+    cards({card,now,then}){
+      const c=g.color[card<4?YOU:AI],name=[SIDES[c],'royal',SIDES[1-c],'joker'][card%4],n=x=>+x.toFixed(1);
+      // Too small a difference to point at one kind of card.
+      if(Math.abs(now-then)<.3)return'it leaves you slightly better off for later districts';
+      return`it leaves ${card<4?'you':the} with ${now<then?'fewer':'more'} ${name}s for later districts (about ${n(now)}, not ${n(then)})`;
+    }};
+  const because=parts.map(x=>typeof x==='string'?reason[x]():reason.cards(x)).join(', and ');
+  if(kind==='guard')out.push(`This move makes sure ${the} doesn't score either.`);
+  if(kind==='rebuild')out.push(`Fighting for it isn't worth your cards. Giving up this seat for a better hand leaves you about ${pct(best.m)} to win the match, and the best other move ${pct(rival.m)}.`);
+  if(kind==='only')out.push('It\'s your only move.');
+  if(kind==='flat')out.push(`Your choice hardly matters here: every move leaves you about ${pct(best.m)} to win the match.`);
+  if(kind==='save')out.push(`${capital(doing(rival.mv))} looks about as good, but ${again?`this keeps your ${rival.mv.swap?'swap':'campaign'} for later in the district`:'not clearly better'}.`);
+  if(kind==='wins')out.push(`This move wins the district most often: ${pct(best.p[0])} of the time.`);
+  if(kind==='trade')out.push(`${capital(doing(rival.mv))} wins this district more often (${versus(rival.p[0],best.p[0])}), but this move is better for the match: ${because}.`);
+  if(kind==='edge')out.push(`Compared with ${doing(rival.mv)}, ${because}.`);
+  if(kind==='even'&&!close)out.push(`It's a little better all round than ${doing(rival.mv)}.`);
+  // Who you would rather lose to, when that is part of the reason.
+  if((kind==='guard'||parts.includes('royalty'))&&!ends[1]&&!ends[2]&&Math.abs(roy-loss)>=1)
+    out.push(`${roy<loss?`A Royalty seat hurts you more than a seat for ${the}`:`A seat for ${the} hurts you more than a Royalty seat`}: you'd win the match about ${pct(Math.min(roy,loss))} of the time, not ${pct(Math.max(roy,loss))}.`);
+  if(close)out.push(close===rival&&kind!=='even'?'It\'s close, so either is fine.':`It's close: ${doing(close.mv)} is about as good.`);
+  return[looks.join(' '),out.join(' ')];
+}
+let numbersOpen=false;
 function showAdvice(a){
-  const{the,short}=foe();
-  const verdict={thinking:'Checking whether this district is already decided…',locked:`You can force a win in this district, whatever ${the} holds.`,
-    doomed:`You can't force a win in this district, whatever ${the} holds.`+(a.guard?` But you can keep ${the} from scoring.`:''),
-    uncertain:`This district depends on ${the}'s cards and choices.`}[a.verdict];
-  const pct=x=>Math.round(x)+'%',{best}=a,lines=[el('p','',el('b','',`Best move: ${describe(best.mv)}. `),verdict)];
-  // Say so when the match, not this district, is the reason.
-  const local=a.rows.reduce((x,r)=>r.p[0]>x.p[0]?r:x);
-  if(best.mv.rebuild)lines.push(el('p','','Giving up this seat for a better hand looks like your best chance in the match.'));
-  else if(local.p[0]-best.p[0]>=5&&best.m>=local.m)lines.push(el('p','',`${describe(local.mv)} wins this district more often, but this is better for the match.`));
+  const{best,rows,why}=a,{the,short}=foe(),[looks,reason]=reasons(a);
+  const lines=[el('p','',el('b','',`Best move: ${describe(best.mv)}. `),looks),el('p','',reason)];
+  if(a.verdict==='thinking')lines.push(el('p','hint','Checking whether this district is already decided…'));
   const body=el('tbody');
-  for(const r of a.rows)body.append(el('tr',r===best?'best':'',el('td','',(r===best?'★ ':'')+describe(r.mv)),...r.p.map(x=>el('td','',pct(x))),el('td','',pct(r.m))));
+  for(const r of rows)body.append(el('tr',r===best?'best':'',el('td','',(r===best?'★ ':'')+describe(r.mv)),...r.p.map(x=>el('td','',pct(x))),el('td','',pct(r.m))));
   const group=el('th','','Wins this district'),whole=el('th','','You win the match');group.colSpan=3;whole.rowSpan=2;
   const head=el('thead','',el('tr','',el('th'),group,whole),el('tr','',...['Move','You','Royalty',short].map(x=>el('th','',x))));
-  $('advice').replaceChildren(...lines,el('table','',head,body),
-    el('small','',`These are estimates against the ${level==='mc'?'Strong':'Simple'} AI${online?', so your friend may play differently':''}. The match column counts the score and the cards you would keep. In close calls, the coach prefers placing a voter to using your swap, your campaign or a rebuild.`));
+  const notes=[];
+  if(why.rebuildTop)notes.push('Rebuilding is at the top, but the coach only picks it with a lead of at least 2 points: in simulated matches, smaller leads didn\'t pay off.');
+  notes.push(`These are estimates against the ${level==='mc'?'Strong':'Simple'} AI${online?', so your friend may play differently':''}. The match column counts the score and the cards you would keep. In close calls, the coach prefers placing a voter to using your swap, your campaign or a rebuild.`);
+  const numbers=el('details','',el('summary','','Compare all moves'),el('table','',head,body),...notes.map(x=>el('p','hint',x)));
+  numbers.open=numbersOpen;numbers.ontoggle=()=>{if(numbers.isConnected)numbersOpen=numbers.open;};
+  $('advice').replaceChildren(...lines,numbers);
 }
 
 $('coach').onchange=$('preview').onchange=()=>render();
