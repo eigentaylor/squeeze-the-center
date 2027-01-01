@@ -339,7 +339,7 @@ function hintFor(hand){
   const card=chosen===null?null:nameOf(hand[chosen]);
   if(mode==='rebuild')return'Click the cards to discard. The AI gets this seat, and you draw back to 6.';
   if(mode==='place')return'What does your joker become?';
-  if(mode==='swap')return card?`Swap your ${card} for a new card?`:'Click the card you want to swap.';
+  if(mode==='swap')return card?`Swap your ${card} for a new card?`:'Choose a card to swap. You can also click it in your hand.';
   if(mode==='camp')return covering!==null?`What should the ${nameOf(g.board[covering])} voter become?`:
     card?`Choose what to do with your ${card}, or click an outlined voter.`:'Choose a campaign. You can also click a card or an outlined voter to narrow these down.';
   return card?`You picked your ${card}. Choose what to do with it.`:'Click a card, then choose what to do with it.';
@@ -357,7 +357,10 @@ function actionsFor(hand,legal,canCamp){
   const swap=()=>act({t,swap:true});
   if(mode==='rebuild')return[button(`Give up the seat and discard ${discarding.size}`,()=>rebuild(YOU,[...discarding]),'main'),cancel];
   if(mode==='place')return[...LINE.map(as=>button(KINDS[as],()=>act({t:4,as,swap:false}),'main')),cancel];
-  if(mode==='swap'){const b=button('Swap it',swap,'main');b.disabled=t===null;return[b,cancel];}
+  if(mode==='swap')return[...[...LINE,4].filter(x=>t===null?hand.includes(x):x===t).map(x=>{
+    const n=hand.filter(y=>y===x).length;
+    return action(`Swap ${KINDS[x]}`,`Discard ${n>1?`1 of your ${n}`:'it'} and draw a new card.`,()=>act({t:x,swap:true}));
+  }),cancel];
   if(mode==='camp')return[...campaigns(legal,t,covering===null?null:g.board[covering])
     .sort((a,b)=>LINE.indexOf(a.t)-LINE.indexOf(b.t)||LINE.indexOf(a.to)-LINE.indexOf(b.to))
     .map(m=>action(`${KINDS[m.t]} → ${KINDS[m.to]}`,`Cover ${covering===null?'a':'this'} ${nameOf(m.t)} voter with your ${nameOf(m.use)}.`,()=>act({...m,at:covering}))),cancel];
