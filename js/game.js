@@ -4,12 +4,7 @@
 const $=id=>document.getElementById(id);
 // The standard rules. Other rules can be tried in the Lab.
 const RULES={N:9,S:1,H:6,K:8,J:2,W:1,C:1,cs:'discard',order:'snake',mode:'turns',tie:'royal'};
-const SIDES=['Black','Red','Royalty'],SIGN=['♠\uFE0E','♥\uFE0E','♛\uFE0E'];
-const KINDS=['Black','Royal Black','Red','Royal Red','Joker'];
-// Left to right on the table: Red, Royal Red, Royal Black, Black.
-const LINE=[2,3,1,0];
 const YOU=0,AI=1,ROYALTY=2;
-const first=t=>roy(t)?2:col(t),second=t=>roy(t)?col(t):2;
 const nameOf=t=>t===4?'joker':KINDS[t];
 
 const some=(n,word)=>`${n||'no'} ${word}${n===1?'':'s'}`;
@@ -25,14 +20,12 @@ let chosen=null,mode=null,covering=null,discarding=new Set();
 // The log has one entry per district, newest first: {n, lines, end}. end sums up a finished district.
 // Each text in it is a pair: as you read it, and as the other player would.
 let changed=new Set(),log=[],stopCoach=null,coachKey='';
-// Steps of the animated count: null for the normal table, or a position in the steps below.
-// FULL: all voters are in. FIRST: lanes by first choice. OUT: one side is eliminated. MOVED: its voters have moved.
-const FULL=0,FIRST=1,OUT=2,MOVED=3,PAUSE=[900,1500,1900,1300];
+// Where the animated count is: null for the normal table, or one of the steps in bar.js.
+const PAUSE=[900,1500,1900,1300];
 let stage=null,countTimer=0;
 const counting=()=>stage!==null&&stage<lastStage();
 const lastStage=()=>result.out===null?FIRST:MOVED;
 
-function el(tag,cls,...kids){const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e;}
 function button(text,run,cls){const e=el('button',cls,text);e.onclick=run;return e;}
 
 // The start screen. A match in progress waits behind it, until you pick a color.
@@ -228,20 +221,34 @@ function countLanes(){
   return lanes({where:g.board.map(t=>moves(t)?second(t):first(t)),late,gone:stage>=OUT?out:null,won:done&&!counting()?result.w:null,
     make:i=>{const e=voter(i);if(late.has(i))e.classList.add('moved');return e;}});
 }
+// The vote bar on the table, if that is the chosen view, and the district and look it was made for.
+let bar=null,barKey='';
+function renderBar(pick){
+  const look=$('view').value,key=`${matches}/${log[0].n}/${look}`;
+  if(key!==barKey){bar=makeBar(look,RULES.N);barKey=key;}
+  if(bar.root.parentElement!==$('board'))$('board').replaceChildren(bar.root);
+  bar.update({board:g.board,jk:g.jk,stage,out:result?.out??null,won:done&&stage!==null&&!counting()?result.w:null,changed,pick,covering});
+}
 function renderBoard(legal){
-  if(stage!==null&&stage>=FIRST)return $('board').replaceChildren(countLanes());
   const use=chosen===null?null:g.hands[YOU][chosen];
+  // What a click on voter i does in a campaign, or null if you can't cover it. Once you have picked a card that can only
+  // do one thing here, this is the last click. Otherwise it narrows the choices.
+  const pick=i=>{
+    const covers=mode==='camp'?campaigns(legal,use,g.board[i]):[];
+    if(!covers.length)return null;
+    return()=>{
+      if(use!==null&&covers.length===1)return act({...covers[0],at:i});
+      covering=covering===i?null:i;render();
+    };
+  };
+  if($('view').value!=='cards')return renderBar(pick);
+  if(stage!==null&&stage>=FIRST)return $('board').replaceChildren(countLanes());
   const groups=LINE.map(kind=>{
     const group=el('div','group');
     g.board.forEach((t,i)=>{
       if(t!==kind)return;
-      const covers=mode==='camp'?campaigns(legal,use,t):[];
-      // Once you have picked a card that can only do one thing here, this is the last click. Otherwise it narrows the choices.
-      const e=voter(i,covers.length?()=>{
-        if(use!==null&&covers.length===1)return act({...covers[0],at:i});
-        covering=covering===i?null:i;render();
-      }:null);
-      if(covers.length){e.classList.add('cover');e.setAttribute('aria-label',`Campaign: cover ${e.getAttribute('aria-label')}`);}
+      const click=pick(i),e=voter(i,click);
+      if(click){e.classList.add('cover');e.setAttribute('aria-label',`Campaign: cover ${e.getAttribute('aria-label')}`);}
       if(covering===i)e.classList.add('selected');
       if(changed.has(i))e.classList.add('changed');
       group.append(e);
@@ -565,6 +572,11 @@ function showAdvice(a){
 }
 
 $('coach').onchange=$('preview').onchange=()=>render();
+$('view').append(...BARS.map(([look,name])=>new Option(name,look)));
+// Remembered for next time, if the browser allows it.
+try{$('view').value=localStorage.getItem('squeeze-view')??'solid';}catch{$('view').value='solid';}
+if(!$('view').value)$('view').value='cards';
+$('view').onchange=()=>{try{localStorage.setItem('squeeze-view',$('view').value);}catch{/* Just use it now. */}render();};
 // Whether picking a color invites a friend or starts a match against the AI.
 let inviting=false;
 $('colors').replaceChildren(...[[0,SIGN[0],'Black'],[1,SIGN[1],'Red'],[null,'?','Random']].map(([color,symbol,name])=>{

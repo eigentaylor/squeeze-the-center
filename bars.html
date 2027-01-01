@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!-- Squeeze the Center. Copyright (C) 2026 eigentaylor.
+     A variant of Squeezed!, copyright (C) 2026 Rob Lanphier (https://electorama.com/2026/squeezed/).
+     SPDX-License-Identifier: AGPL-3.0-or-later. Keep the credit to Rob Lanphier: see README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vote bar versions: Squeeze the Center</title>
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/bar.css">
+<style>
+  #controls { position: sticky; top: 0; z-index: 5; }
+  #controls .actions + .actions { margin-top: .5rem; }
+  #bars .can:not(:hover):not(:focus-visible) > .ring { border: 0; }
+  #say { min-height: 1.5em; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<header><h1>Vote bar versions</h1><nav><a href="index.html">Back to the game</a></nav></header>
+<section id="controls">
+  <div class="actions" id="add"></div>
+  <div class="actions" id="examples"></div>
+  <div class="actions"><button id="count" class="main">Count the votes</button><button id="step">One step</button><button id="reset">Back to the voters</button><button id="clear">Clear</button></div>
+  <p id="say" role="status"></p>
+</section>
+<div id="bars"></div>
+<footer><p>Click a voter in any bar to remove it. Based on <a href="https://electorama.com/2026/squeezed/"><i>Squeezed!</i></a> by Rob Lanphier.</p></footer>
+</main>
+<script src="js/engine.js"></script>
+<script src="js/bar.js"></script>
+<script>
+'use strict';
+const N=9,$=id=>document.getElementById(id),bars=BARS.map(([look,name])=>({name,...makeBar(look,N)}));
+let voters=[],nextId=0,stage=null,timer=0;
+const button=(text,run)=>{const b=el('button','',text);b.onclick=run;return b;};
+const voter=t=>({id:nextId++,t});
+function draw(){
+  const board=voters.map(v=>v.t),{f,w,out}=countNow(board),final=stage===MOVED||stage===FIRST&&out===null;
+  for(const b of bars)b.update({board,ids:voters.map(v=>v.id),stage,out,won:final&&w>=0?w:null,pick:i=>stage===null?()=>change(()=>voters.splice(i,1)):null});
+  $('add').querySelectorAll('button').forEach(b=>{b.disabled=voters.length>=N;});
+  $('count').disabled=$('step').disabled=!voters.length;
+  $('say').textContent=stage===null?`${voters.length} of ${N} voters.`:stage===FULL?'All voters are in.':
+    stage===FIRST?out===null?`${SIDES[w]} has a majority and wins.`:'Nobody has a majority.':
+    out<0?'Black and Red tie for fewest. Royalty beats either one.':
+    stage===OUT?`${SIDES[out]} has the fewest first choices and is eliminated.`:w<0?'A dead heat.':`${SIDES[w]} wins${out===2?' by center squeeze':''}.`;
+}
+function change(edit){clearTimeout(timer);stage=null;edit();draw();}
+const last=()=>countNow(voters.map(v=>v.t)).out===null?FIRST:MOVED;
+function step(){clearTimeout(timer);stage=stage===null||stage>=last()?FIRST:stage+1;draw();}
+function play(){clearTimeout(timer);stage=FULL;draw();const go=()=>{step();if(stage<last())timer=setTimeout(go,1700);};timer=setTimeout(go,600);}
+// Places these voters one at a time.
+function deal(types){change(()=>{voters=[];});const go=k=>{voters.push(voter(types[k]));draw();if(k+1<types.length)timer=setTimeout(go,500,k+1);};go(0);}
+$('add').append(...LINE.map(t=>button(`+ ${KINDS[t]}`,()=>change(()=>voters.push(voter(t))))));
+$('examples').append(
+  button('Center squeeze',()=>deal([0,2,3,0,2,0,1,2,0])),
+  button('Red is eliminated',()=>deal([1,0,2,3,0,1,2,0,3])),
+  button('Majority',()=>deal([2,0,2,3,2,0,2,1,2])),
+  button('Random',()=>deal(Array.from({length:N},()=>Math.random()*4|0))));
+$('count').onclick=play;$('step').onclick=step;$('reset').onclick=()=>change(()=>{});$('clear').onclick=()=>change(()=>{voters=[];});
+$('bars').append(...bars.map(b=>el('section','',el('h2','',b.name),b.root)));
+voters=[2,2,3,1,0,0].map(voter);draw();
+</script>
+</body>
+</html>

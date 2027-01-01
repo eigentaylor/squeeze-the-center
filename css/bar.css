@@ -1,0 +1,71 @@
+/* Squeeze the Center: the vote bar. Copyright (C) 2026 eigentaylor. SPDX-License-Identifier: AGPL-3.0-or-later. */
+.votebar { --move: .5s; --sweep: .3s; width: 100%; --royalred: #a561c0; --royalblack: #5a3f9e; }
+.votebar .row { position: relative; margin: 0 5px; }
+.votebar .heads { height: 3.1rem; }
+.votebar .feet { height: 2.4rem; }
+.votebar .row > *, .votebar .num { position: absolute; transform: translateX(-50%); text-align: center; transition: left var(--move), opacity .3s; }
+.votebar .none { opacity: 0; }
+.head { bottom: .3rem; line-height: 1.15; white-space: nowrap; }
+.head span { display: block; font-size: .85rem; color: var(--dim); }
+.head b { display: inline-block; font-size: 1.35rem; transition: transform .3s; }
+.head.gone { opacity: .7; }
+.head.won, .head.won span { color: var(--gold); }
+.compare .head b { transform: scale(1.3); }
+.foot { top: .3rem; font-size: .8rem; line-height: 1.15; }
+.solid .foot { padding: 0 .3rem; border-radius: 5px; background: var(--paper); color: #555; font-size: .95rem; white-space: nowrap; }
+.caption { margin: .2rem 0 0; color: var(--dim); font-size: .85rem; }
+
+/* The strip is paper, so that black shows on the dark page. */
+.strip { position: relative; height: 5rem; border-radius: 10px; background: #d9d3c4; }
+.cut .strip { height: 6.4rem; }
+.cells { position: absolute; inset: 5px; }
+.fixed .cells { background: repeating-linear-gradient(90deg, #0002 0 1px, transparent 1px calc(100% / 9)); }
+.half { position: absolute; z-index: 1; top: -12px; bottom: -12px; left: calc(50% - 1.5px); width: 3px; background: repeating-linear-gradient(#ffd25e 0 8px, #16181a 8px 13px); pointer-events: none; }
+.votebar .num { z-index: 2; top: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 1.7rem; line-height: 1; pointer-events: none; text-shadow: 0 0 4px #000a, 0 0 2px #000a; }
+.cut .num { display: none; }
+
+.votebar .cell { position: absolute; top: 0; bottom: 0; padding: 0; border: 0; border-radius: 0; background: none; opacity: 1; transition: left var(--move), width var(--move); }
+.cell.can { cursor: pointer; }
+.cell.k2 { --c: var(--red); --p: var(--paper); } .cell.k0 { --c: var(--black); --p: var(--paper); }
+.cell.k3 { --c: var(--royalred); --p: var(--paper-royal); } .cell.k1 { --c: var(--royalblack); --p: var(--paper-royal); }
+.cell.to1 { --to: var(--red); --top: var(--paper); } .cell.to0 { --to: var(--black); --top: var(--paper); } .cell.to2 { --to: var(--royalty); --top: var(--paper-royal); }
+.face, .cover, .ring { position: absolute; inset: 0; transition: left .5s, right .5s, top .4s, bottom .4s, background-color .4s, opacity .4s; }
+/* A gap between the sides closes when they merge. */
+.start > .face, .start > .cover, .start > .ring { left: 3px; border-radius: 7px 0 0 7px; }
+.end > .face, .end > .cover, .end > .ring { right: 3px; border-radius: 0 7px 7px 0; }
+.start.end > .face, .start.end > .cover, .start.end > .ring { border-radius: 7px; }
+.face { background: var(--c); }
+.cover { background: var(--to, var(--c)); transform: scaleX(0); transform-origin: right; }
+.fromleft > .cover { transform-origin: left; }
+.moved > .cover { transform: none; transition: transform var(--sweep) linear calc(.25s + var(--wait) * var(--sweep)), left .5s, right .5s; }
+/* A thin line between two votes of one side. */
+.solid .cell:not(.end) > .face, .solid .cell:not(.end) > .cover { box-shadow: inset -1px 0 #fff4; }
+/* The side that is out gives way, before the others sweep over it. */
+.gone > .face, .moved > .face { top: 16%; bottom: 16%; opacity: .6; }
+.sym, .star { display: none; }
+.joker > .star { display: block; position: absolute; z-index: 2; top: .15rem; right: .45rem; color: #ffd25e; font-size: .85rem; line-height: 1; }
+.changed > .ring { box-shadow: inset 0 0 0 4px var(--gold); }
+.can > .ring { border: 3px dashed var(--gold); }
+.can:hover > .ring { background: #fff3; }
+.selected > .ring { border-style: solid; background: #fff3; }
+
+/* Each voter as a card, with its color along the top. */
+.cut .face, .cut .cover { border: 2px solid var(--c); border-top-width: 1.1rem; background: var(--p); }
+.cut .cover { border-color: var(--to, var(--c)); background: var(--top, var(--p)); }
+.cut .cell > :is(.face, .cover, .ring) { border-radius: 6px; }
+.cut .cell > :is(.face, .cover) { left: 1px; right: 1px; }
+.cut .cell.start > :is(.face, .cover) { left: 4px; } .cut .cell.end > :is(.face, .cover) { right: 4px; }
+.cut .sym { display: block; position: absolute; z-index: 2; inset: 1.1rem 0 0; }
+.cut .sym span { position: absolute; left: 50%; top: 40%; font-size: 2.3rem; line-height: 1; transform: translate(-50%, -50%); transition: top .4s, transform .4s; text-shadow: 0 0 5px var(--p), 0 0 5px var(--p); }
+.cut .sym .two { top: 82%; transform: translate(-50%, -50%) scale(.48); }
+.cut .moved .sym span { transition-delay: calc(.25s + var(--wait) * var(--sweep)); }
+.cut .moved .sym .one { top: 82%; transform: translate(-50%, -50%) scale(.48); }
+.cut .moved .sym .two { top: 40%; transform: translate(-50%, -50%); }
+
+@media (max-width: 36rem) {
+  .head span { font-size: .72rem; } .foot { font-size: .62rem; } .solid .foot { padding: 0 .1rem; font-size: .68rem; }
+  .cut .foot { width: 2.2rem; }
+  .cut .strip { height: 5.2rem; } .cut .sym span { font-size: 1.6rem; }
+  .votebar .num { font-size: 1.35rem; }
+}
+@media (prefers-reduced-motion: reduce) { .votebar, .votebar * { transition: none !important; } }

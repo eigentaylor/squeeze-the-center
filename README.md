@@ -37,6 +37,8 @@ Choose **Play a friend online**, pick a color, and send the link. To try it alon
 |---|---|
 | `js/engine.js` | Rules, count, AI and coach, shared by the game and the Lab |
 | `js/game.js`, `css/game.css` | The game page |
+| `js/bar.js`, `css/bar.css` | The vote bar, a prototype of another way to show a district |
+| `bars.html` | All versions of the vote bar side by side, to try out |
 | `js/coach.js`, `js/coach-worker.js` | Run the coach in the background |
 | `js/online.js`, `js/connect.js` | Matches against a friend, and the connection between the browsers |
 | `js/vendor/` | PeerJS, unmodified, with its licenses. Loaded only for online play |
