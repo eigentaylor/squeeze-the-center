@@ -289,7 +289,7 @@ function count(title){
 }
 function renderTally(){
   const parts=[count(`First choices (${(RULES.N>>1)+1} is a majority)`)];
-  if(done){if(result.quit===undefined&&result.out!==null)parts.push(el('div','preview',el('h3','','Where the votes went'),sankey(g.board,result.out,result.w)));}
+  if(done){if(result.quit===undefined)parts.push(el('div','preview',el('h3','','Where the votes went'),...rounds(result)));}
   else if(!result&&$('preview').checked)parts.push(preview());
   $('tally').replaceChildren(...parts);
 }
@@ -332,9 +332,13 @@ function preview(){
   const why=out===null?`${f[w]} of ${n} first choices, a majority.`:
     out<0?'Black and Red tie for fewest, and Royalty beats either one.':
     `${SIDES[out]} is eliminated${f[out]?'':' with no votes'}.`;
-  const box=el('div','preview',el('h3','','If the count were held now'),el('p','',el('b','',`${wins}: `),why));
-  if(out!==null&&out>=0&&f[out])box.append(sankey(g.board,out,w));
-  return box;
+  return el('div','preview',el('h3','','If the count were held now'),el('p','',el('b','',`${wins}: `),why),...rounds({f,w,out}));
+}
+// The diagram of both rounds. After a majority there is no second round, so it shows how one would have gone.
+// The winner is always the same: nobody can catch up with a majority.
+function rounds({f,w,out}){
+  const gone=out??nextOut(f),extra=out===null&&gone>=0&&f[gone]>0;
+  return[sankey(g.board,gone,w),...extra?[el('p','hint',`The count stops at a majority. This is how a second round would go, without ${SIDES[gone]}.`)]:[]];
 }
 function renderHand(yours,legal){
   const hand=g.hands[YOU],rebuilding=mode==='rebuild';

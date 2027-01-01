@@ -21,6 +21,14 @@ test('every full district has one clear winner, and a squeezed Royalty beats bot
     if(res.out===2){assert.ok(res.f[0]<=4&&res.f[1]<=4);assert.equal(res.w,b+rb>4?0:1);}
   }
 });
+test('a second round after a majority never changes the winner',()=>{
+  for(let b=0;b<=9;b++)for(let r=0;b+r<=9;r++){
+    const f=[b,r,9-b-r],w=f.findIndex(x=>x>4),out=nextOut(f);
+    if(w<0)continue;
+    assert.notEqual(out,w);
+    if(out===-1)assert.equal(w,2);
+  }
+});
 test('the running count matches the real one, and handles ties on a partial district',()=>{
   for(let b=0;b<=9;b++)for(let rb=0;b+rb<=9;rb++)for(let r=0;b+rb+r<=9;r++){
     const c=many([B,b],[RB,rb],[R,r],[RR,9-b-rb-r]),{f,w,out}=tally(c,'royal');

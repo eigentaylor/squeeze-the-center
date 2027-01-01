@@ -298,8 +298,13 @@ function solve(g,me,good,opp){
 // (Royalty then wins whichever goes out).
 function countNow(cards){
   const f=[0,0,0];for(const t of cards)f[roy(t)?2:col(t)]++;
-  const w=[1,2,4].indexOf(winners(cards,'royal')),max=Math.max(...f),min=Math.min(...f),last=[0,1,2].filter(i=>f[i]===min);
-  return{f,w,out:max>cards.length/2?null:last.includes(2)?2:last.length>1?-1:last[0]};
+  const w=[1,2,4].indexOf(winners(cards,'royal'));
+  return{f,w,out:Math.max(...f)>cards.length/2?null:nextOut(f)};
+}
+// The side that a second round eliminates, even if the first round already has a majority. -1 if Black and Red tie for fewest.
+function nextOut(f){
+  const min=Math.min(...f),last=[0,1,2].filter(i=>f[i]===min);
+  return last.includes(2)?2:last.length>1?-1:last[0];
 }
 // What a center squeeze can teach, or null if this full district wasn't one. w won and l is the other color.
 // swing: how many of l's voters had to rank Royalty first for it to win, instead of l's rival.

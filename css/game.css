@@ -101,6 +101,7 @@ button.card:disabled { opacity: .4; }
 .track .v1, .track .v3 { background: var(--paper-royal); }
 .track .moved { outline: 2px solid var(--gold); outline-offset: -2px; }
 .preview { padding-top: .8rem; border-top: 1px dashed #434b53; }
+.preview .hint { margin: .3rem 0 0; color: var(--dim); font-size: .85rem; }
 .track > :nth-child(5) { box-shadow: -3px 0 0 var(--gold); }
 #log, #past ol { margin: .6rem 0 0; padding-left: 1.8rem; font-size: .95rem; }
 #past { max-height: 18rem; overflow-y: auto; }
