@@ -28,6 +28,7 @@ button.main { border-color: var(--gold); background: var(--gold); color: #1a1508
 :focus-visible { outline: 3px solid #6ea8ff; outline-offset: 2px; }
 .actions, .settings { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .settings { margin-top: .6rem; gap: .6rem 1.2rem; }
+.menus { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 #rules > p, #rules li, footer p { max-width: 46rem; }
 
 /* The district and hand, with the count and the log beside them on wide screens. */

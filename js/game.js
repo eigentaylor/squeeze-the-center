@@ -172,6 +172,7 @@ function render(){
   }));
   $('district').textContent=`District ${done?played():played()+1}`;
   $('foe').textContent=`${foe().short} has ${some(g.hands[AI].length,'card')}, ${some(g.swaps[AI],'swap')} and ${some(g.camp[AI],'campaign')} left`;
+  $('skillmenu').hidden = !!online; $('skill').value = level;
     const backs = g.hands[AI].length;
   if ($('foehand').children.length !== backs) $('foehand').replaceChildren(...Array.from({ length: backs }, back));
   $('foehand').setAttribute('aria-label', `${foe().The} holds ${some(backs, 'card')}`);
@@ -491,7 +492,7 @@ function coach(yours){
   const allowed=!online||online.coach,active=allowed&&$('coach').checked&&yours;
   $('coach').parentElement.hidden=!allowed;
   $('advice').hidden=!active;
-  const key=active?JSON.stringify([g.board,g.jk,g.hands[YOU],g.ply,played(),matches]):'';
+  const key=active?JSON.stringify([g.board,g.jk,g.hands[YOU],g.ply,played(),matches,level]):'';
   if(key===coachKey)return;
   coachKey=key;
   if(stopCoach){stopCoach();stopCoach=null;}
@@ -576,6 +577,15 @@ function showAdvice(a){
 }
 
 $('coach').onchange=$('preview').onchange=()=>render();
+// The AI can be changed at any time, here or on the start screen. It plays the new way from its next move.
+$('skill').append(...$('level').cloneNode(true).options);
+$('level').onchange = $('skill').onchange = e => {
+  $('level').value = e.target.value;
+  if (!g || online) return;
+  level = $('skill').value = e.target.value;
+  // The coach's estimates depend on it.
+  shown.then(() => { if (g && !done && !result) render(); });
+};
 $('view').prepend(...BARS.map(([look, name]) => new Option(name, look)));
 // Remembered for next time, if the browser allows it.
 try{$('view').value=localStorage.getItem('squeeze-view');}catch{/* Use the first bar. */}
