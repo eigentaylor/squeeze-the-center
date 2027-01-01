@@ -1,0 +1,10 @@
+{
+  "name": "squeeze-the-center",
+  "private": true,
+  "description": "A card game about the center squeeze in ranked-choice voting, based on Squeezed! by Rob Lanphier",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test tests/engine.test.js"
+  }
+}

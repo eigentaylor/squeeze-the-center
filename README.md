@@ -10,15 +10,17 @@ A two-player card game about the center squeeze in ranked-choice voting (instant
 
 ## Run it
 
-The site is plain HTML, CSS and JavaScript with no build step. Serve the folder and open http://localhost:8000:
+The site is plain HTML, CSS and JavaScript with no build step. With Node installed, run this and open the address it shows. There is nothing to install first.
 
 ```
-python -m http.server
+npm start
 ```
+
+Any other web server works too, such as `python -m http.server`.
 
 Opening `index.html` directly also works, but the page may freeze briefly while the coach thinks.
 
-Run the tests with `node --test` (Node 20 or later).
+Run the tests with `npm test` (Node 20 or later).
 
 ## Play a friend online
 
@@ -39,6 +41,7 @@ Choose **A friend, online** as the opponent, pick a color, and send the link. To
 | `js/online.js`, `js/connect.js` | Matches against a friend, and the connection between the browsers |
 | `js/vendor/` | PeerJS, unmodified, with its licenses. Loaded only for online play |
 | `tests/engine.test.js` | Engine tests |
+| `serve.js` | The server for `npm start` |
 
 ## Main changes from *Squeezed!*
 
