@@ -514,16 +514,21 @@ function showAdvice(a){
 }
 
 $('coach').onchange=$('preview').onchange=()=>render();
+// Whether picking a color invites a friend or starts a match against the AI.
+let inviting=false;
 $('colors').replaceChildren(...[[0,SIGN[0],'Black'],[1,SIGN[1],'Red'],[null,'?','Random']].map(([color,symbol,name])=>{
-  const b=button('',()=>$('level').value==='friend'?hostMatch(color):newMatch(color),`pick${color===null?'':` s${color}`}`);
+  const b=button('',()=>inviting?hostMatch(color):newMatch(color),`pick${color===null?'':` s${color}`}`);
   const mark=el('span','',symbol);mark.setAttribute('aria-hidden','true');b.append(mark,el('b','',name));
   return b;
 }));
 $('new').onclick=()=>{showStart();$('colors').firstChild.focus();};
 $('back').onclick=showGame;
-$('level').onchange=()=>{
-  const friend=$('level').value==='friend';
-  $('allowcoach').hidden=$('friendnote').hidden=!friend;$('rival').textContent=friend?THEM.friend.the:THEM.ai.the;
+$('friend').onclick=()=>{
+  inviting=!inviting;
+  $('ai').hidden=inviting;$('allowcoach').hidden=$('friendnote').hidden=!inviting;
+  $('starttitle').textContent=inviting?'Choose your color to invite a friend':'Choose your color';
+  $('rival').textContent=(inviting?THEM.friend:THEM.ai).the;
+  $('friend').textContent=inviting?'Play the AI instead':'Play a friend online';$('friend').classList.toggle('main',!inviting);
 };
 $('next').onclick=()=>online?setReady():champion()>=0?$('new').onclick():nextDistrict();
 document.querySelector('a[href="#rules"]').onclick=()=>{$('rules').open=true;};
@@ -536,5 +541,3 @@ $('examples').replaceChildren(lessonButtons([2,2,2,2,1,0,0,0,0])[0],lessonButton
 $('skip').onclick=finishCount;
 $('replay').onclick=()=>showStage(FULL);
 $('key').replaceChildren(...[...LINE,4].map(t=>card(t)));
-// A reloaded page can remember the old choice.
-$('level').onchange();

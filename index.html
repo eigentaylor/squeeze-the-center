@@ -24,8 +24,9 @@
   <div id="colors"></div>
   <div class="settings">
     <label>First to <select id="target"><option value="2">2 seats</option><option value="3" selected>3 seats</option><option value="4">4 seats</option><option value="5">5 seats</option></select></label>
-    <label>Opponent <select id="level"><option value="greedy" selected>Simple AI</option><option value="mc">Strong AI</option><option value="friend">A friend, online</option></select></label>
+    <label id="ai">Opponent <select id="level"><option value="greedy" selected>Simple AI</option><option value="mc">Strong AI</option></select></label>
     <label id="allowcoach" hidden>Coach <select id="allow"><option value="off" selected>Off for both players</option><option value="on">Allowed for both players</option></select></label>
+    <button id="friend" class="main">Play a friend online</button>
     <button id="back" hidden>Back to your match</button>
   </div>
   <p id="friendnote" hidden>Pick a color to get a link for your friend. They get the other color.</p>

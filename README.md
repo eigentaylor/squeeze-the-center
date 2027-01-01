@@ -24,7 +24,7 @@ Run the tests with `npm test` (Node 20 or later).
 
 ## Play a friend online
 
-Choose **A friend, online** as the opponent, pick a color, and send the link. To try it alone, open the link in a second window.
+Choose **Play a friend online**, pick a color, and send the link. To try it alone, open the link in a second window.
 
 - The player who sends the link is the host. Their browser deals, checks every move, and sends the other player only what that player may see. The host's browser holds both hands, so play with people you trust.
 - There is no game server. [PeerJS](https://peerjs.com)'s free service introduces the two browsers, and then they connect directly (WebRTC). This lets each player find out the other's IP address.
