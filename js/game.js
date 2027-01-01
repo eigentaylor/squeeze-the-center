@@ -383,7 +383,8 @@ function lessonButtons(board){
   if(x.backfire)out.push(action(`How a vote for ${W} can hurt ${W}`,`See how ${W} can lose this election by getting more votes.`,()=>openLesson(`How a vote for ${W} can hurt ${W}`,backfire(board,x))));
   return out;
 }
-const source=()=>{const a=el('a','','FairVote');a.href='https://fairvote.org/ranked-choice-voting-faq/?section=in-a-ranked-choice-voting-election-should-i-vote-for-the-most-electable-candidate-or-the-candidate-i-really-want';a.target='_blank';a.rel='noopener';return a;};
+// A link that opens in a new tab, so that the match stays open.
+const link=(text,url)=>{const a=el('a','',text);a.href=url;a.target='_blank';a.rel='noopener';return a;};
 // Each step is a scene for lanes(), with a heading and text. ballots are the voters, and switched marks those who changed.
 // mark is the voters to outline, if not the ones that just moved.
 function hiddenSupport(board,{w,l,swing}){
@@ -398,7 +399,7 @@ function hiddenSupport(board,{w,l,swing}){
     duel(l,`Royalty against ${L}`,`Royalty also beats ${L}, ${n-f[l]}–${f[l]}. A candidate who beats every rival one-on-one is called the Condorcet winner. Here that's Royalty, and it was the first one eliminated.`),
     {ballots:board,where:board.map(col),late:new Set([...board.keys()].filter(i=>roy(board[i]))),mark:new Set([...board.keys()].filter(i=>board[i]===2*l)),
       gone:2,won:w,head:`Why didn't the ${L} votes move?`,
-      text:['Advocates for ranked-choice voting promise that “If your first choice can’t win, your vote counts for your next choice.” (source: ',source(),`) But that didn't happen here! ${L} couldn't win, since it loses to both ${W} and Royalty. But the ${f[l]} outlined ballots never moved to their second choice, Royalty, which could have won. ${L} was still in the final round, so the count never looked at their second choices.`]},
+      text:['Advocates for ranked-choice voting promise that “If your first choice can’t win, your vote counts for your next choice.” (source: ',link('FairVote','https://fairvote.org/ranked-choice-voting-faq/?section=in-a-ranked-choice-voting-election-should-i-vote-for-the-most-electable-candidate-or-the-candidate-i-really-want'),`) But that didn't happen here! ${L} couldn't win, since it loses to both ${W} and Royalty. But the ${f[l]} outlined ballots never moved to their second choice, Royalty, which could have won. ${L} was still in the final round, so the count never looked at their second choices.`]},
     {ballots:after,where:after.map(first),switched,gone:l,head:`What if ${midText(people(swing,l))} had switched?`,
       text:`${W} is their last choice. Suppose they rank Royalty first, ahead of ${L}. Now ${L} has the fewest first choices, so ${L} is eliminated instead.`},
     {ballots:after,where:after.map(t=>first(t)===l?2:first(t)),switched,late:new Set([...after.keys()].filter(i=>first(after[i])===l||switched.has(i))),gone:l,won:2,head:'Royalty wins',
@@ -412,9 +413,9 @@ function backfire(board,{w,l}){
     {ballots:board,where:board.map(first),gone:2,head:'A three-way tie',
       text:`Each side has ${f[2]} first choices. Ties go against Royalty in this game, so it is eliminated, and ${W} beats ${L} ${fin[w]}–${fin[l]}.`},
     {ballots:after,where:after.map(first),switched,gone:l,head:`One ${L} voter moves ${W} to first place`,
-      text:`Nobody else changes. ${W} now has ${now[w]} first choices, which looks like good news. But ${L} is down to ${now[l]}, so ${L} is eliminated instead of Royalty.`},
+      text:`Nobody else changes. ${W} now has ${now[w]} first choices, which is more than before. But ${L} is down to ${now[l]}, so ${L} is eliminated instead of Royalty.`},
     {ballots:after,where:after.map(t=>first(t)===l?2:first(t)),switched,late:new Set([...after.keys()].filter(i=>first(after[i])===l||switched.has(i))),gone:l,won:2,head:`${W} loses`,
-      text:`The other ${L} voters move to Royalty, which beats ${W} ${n-now[w]}–${now[w]}. ${W} won before, and lost only because a voter ranked it higher. How chaotic! This is called a monotonicity failure, and Ranked-choice voting is one of only a few voting systems that can exhibit this problem. Approval voting, Condorcet methods, and even Choose-one voting do not suffer from this issue.`}];
+      text:[`The other ${L} voters move to Royalty, which beats ${W} ${n-now[w]}–${now[w]}. ${W} won before, and lost only because a voter ranked it higher. How chaotic! This is called a monotonicity failure, and Ranked-choice voting is one of only a few voting systems that can exhibit this problem. `,link('Approval voting','https://www.equalvote.org/approval'),', most ',link('Condorcet methods','https://www.equalvote.org/ranked_robin'),', and even Choose-one voting do not suffer from this issue.']}];
 }
 let lesson=null,lessonAt=0;
 function openLesson(title,steps){
