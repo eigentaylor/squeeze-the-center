@@ -221,8 +221,6 @@ function renderBoard(legal){
     });
     return group;
   }).filter(x=>x.children.length);
-  const left=RULES.N-g.board.length;
-  if(left&&!done)groups.push(el('div','group',...Array.from({length:left},()=>{const e=el('div','card slot');e.setAttribute('aria-hidden','true');return e;})));
   $('board').replaceChildren(...groups);
 }
 function renderStatus(champ){
@@ -230,7 +228,7 @@ function renderStatus(champ){
   const fewest=result&&result.out!=null&&SIDES[result.out];
   if(!done&&result)text=[`All ${RULES.N} voters are in.`,'Counting first choices…',`Nobody has a majority. ${fewest} is eliminated.`,
     result.out===2?'Royals move to their own color…':`${fewest} voters move to Royalty…`][stage];
-  else if(!done)text=g.turn===AI?'The AI is thinking…':`Your turn. ${RULES.N-g.board.length} voters to come.`;
+  else if(!done)text=`${g.turn===AI?'The AI is thinking…':'Your turn.'} ${some(RULES.N-g.board.length,'voter')} to come.`;
   else if(result.quit!==undefined)text=result.quit===YOU?'You rebuilt the party. The AI gets the seat.':'The AI rebuilt the party. You get the seat!';
   else text=`${SIDES[result.w]} wins the district. ${['You get the seat!','The AI gets the seat.','Royalty gets the seat.'][result.scorer]}`;
   if(champ>=0)text+=` ${['You win the match!','The AI wins the match.','Royalty wins the match, so you both lose.'][champ]}`;

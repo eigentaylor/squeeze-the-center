@@ -76,7 +76,6 @@ button.main { border-color: var(--gold); background: var(--gold); color: #1a1508
 .card.k4 { border-color: var(--gold); }
 .s0 { color: var(--black); } .s1 { color: var(--red); } .s2 { color: var(--royalty); }
 .card .badge { position: absolute; top: .1rem; right: .25rem; color: #8a6510; font-size: .9rem; }
-.card.slot { border: 2px dashed #3b434a; background: none; }
 .card.changed { box-shadow: 0 0 0 4px var(--gold); }
 button.card:not(:disabled):hover { background: #fff; }
 .card.selected { transform: translateY(-.4rem); box-shadow: 0 0 0 4px var(--gold); }
