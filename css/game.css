@@ -146,6 +146,9 @@ table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-n
 th, td { padding: .25rem .4rem; border-bottom: 1px solid var(--line); text-align: right; }
 th:first-child, td:first-child { text-align: left; }
 tr.best { font-weight: 700; }
+#advice th { vertical-align: bottom; }
+#advice thead tr:first-child th:not([rowspan]) { border-bottom: 0; }
+#advice th[rowspan], #advice td:last-child { width: 6rem; }
 #advice small { color: var(--dim); }
 
 @media (max-width: 36rem) {

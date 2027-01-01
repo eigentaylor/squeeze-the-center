@@ -83,3 +83,31 @@ test('the match AI plays legal moves and rebuilds only when a seat is not fatal'
     }
   }
 });
+test('match planning follows the score and the cards you keep',()=>{
+  const usual=(score,o,level='mc',target=3)=>planMatch({target,score,level},true)(o);
+  for(const level of['greedy','mc']){
+    assert.equal(usual([2,0,0],0,level),1);           // your last seat
+    assert.equal(usual([2,2,0],2,level),0);           // their last seat
+    assert.equal(usual([2,2,2],1,level),0);           // Royalty's last seat
+    for(const s of[[0,0,0],[1,1,1],[2,1,0]]){
+      const[w,r,l]=[0,1,2].map(o=>usual(s,o,level));
+      assert.ok(w>r&&w>l&&w<=1&&Math.min(r,l)>=0,`${level} ${s}: ${w} ${r} ${l}`);
+    }
+    // Keeping your own cards beats keeping theirs.
+    const after=planMatch({target:3,score:[0,0,0],level},true);
+    assert.ok(after(2,[3,0,0,0,0,0,1,0])>after(2,[0,0,3,0,0,0,1,0]));
+  }
+});
+test('the coach never rebuilds when that loses the match, and finds the winning move',()=>{
+  const g=newGame(CFG,0);g.color=[1,0];g.hands[0]=[B,B,B,B,RB,RB];
+  const advice=score=>{let a;coachTurns(g,0,x=>{a=x;},{target:3,score,level:'mc'});return a;};
+  const a=advice([0,2,0]);
+  assert.ok(!a.best.mv.rebuild);
+  assert.equal(a.rows.find(r=>r.mv.rebuild).m,0);
+  // One voter to go, and only Red wins it.
+  const h=newGame(CFG,0);h.color=[1,0];h.board=many([R,4],[B,3],[RB,1]);h.phys=h.board.slice();h.jk=h.board.map(()=>false);
+  h.hands=[[R,B],[B,RB]];h.turn=0;h.ply=7;h.first=0;h.swaps=[0,0];h.camp=[0,0];
+  while(turnAt(h,h.ply)!==0)h.ply++;
+  let last;coachTurns(h,0,x=>{last=x;},{target:3,score:[0,0,0],level:'greedy'});
+  assert.equal(last.verdict,'locked');assert.equal(last.best.mv.t,R);assert.equal(DRAW,0);
+});

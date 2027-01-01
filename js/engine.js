@@ -309,32 +309,97 @@ function handsFrom(pool,size,t=0){
   for(let k=0;k<=Math.min(size,pool[t]);k++)for(const rest of handsFrom(pool,size-k,t+1))out.push([k,...rest]);
   return out;
 }
-function tallyMove(g,me,mv,worlds){
-  const c=g.color[me],tie=g.cfg.tie,o=[0,0,0];
+// ---- Planning for the whole match ----
+// A match is {target, score:[you, them, Royalty], level} from the coached player's side. Outcomes are 0 you win, 1 Royalty, 2 they win.
+// ODDS estimates a district before it starts, as log-odds against Royalty winning it: one row for you, one for them.
+// The columns are a constant, whether you open, how close Royalty is, then the cards each side kept (own color, royals,
+// other color, jokers), yours first. USUAL is what each side keeps on average. Both come from about 13,000 simulated
+// districts under the standard rules, with the strong AI in your seat, against each AI level (logistic regression).
+const ODDS={
+  greedy:[[.37,-.13,1.03,.38,-.33,-.11,.29,-.07,-.4,.48,-.36],[-1.78,-.25,2.11,.2,-.56,.24,-.43,.51,-.5,-.12,.22]],
+  mc:[[-.06,-.08,1.76,.43,-.41,-.2,.5,.14,-.49,.29,-.27],[-.19,0,1.69,.13,-.33,.22,-.26,.53,-.47,-.17,.47]]};
+const USUAL={greedy:[.61,.57,.81,.05,.02,.38,.9,.01],mc:[.35,.39,.54,.02,.34,.41,.53,.02]};
+const fear=(royalty,target)=>((royalty+1)/target)**2;
+const kinds=(h,c)=>{const k=[0,0,0,0];for(const t of h)k[t===4?3:roy(t)?1:col(t)===c?0:2]++;return k;};
+function districtOdds(level,opens,danger,keeps){
+  const x=[1,opens?1:0,danger,...keeps],[a,b]=ODDS[level].map(row=>Math.exp(row.reduce((n,w,i)=>n+w*x[i],0)));
+  return[a/(a+b+1),1/(a+b+1),b/(a+b+1)];
+}
+// Returns after(outcome,keeps): your chance of winning the match once this district ends that way. opens says whether you
+// open the next district. Later districts assume the usual cards, and that nobody rebuilds.
+function planMatch({target,score,level},opens){
+  const memo=new Map(),add=(s,o)=>s.map((x,i)=>x+(i===[0,2,1][o]?1:0));
+  const ended=s=>s[0]>=target?1:s[1]>=target||s[2]>=target?0:null;
+  const ahead=(s,open)=>[0,1,2].map(o=>chance(add(s,o),!open));
+  const mix=(p,v)=>p[0]*v[0]+p[1]*v[1]+p[2]*v[2];
+  function chance(s,open){
+    const e=ended(s);if(e!==null)return e;
+    const key=s+'|'+open;
+    if(!memo.has(key))memo.set(key,mix(districtOdds(level,open,fear(s[2],target),USUAL[level]),ahead(s,open)));
+    return memo.get(key);
+  }
+  const next=[0,1,2].map(o=>{const s=add(score,o),e=ended(s);return{s,e,v:e===null?ahead(s,opens):null};});
+  return(o,keeps=USUAL[level])=>{const{s,e,v}=next[o];return e??mix(districtOdds(level,opens,fear(s[2],target),keeps),v);};
+}
+// Plays a move out in each imagined world. p is the chance that you, Royalty or they win the district, and m is the value:
+// your chance of winning the match, or with no match, a Royalty seat counts as half a win. All are percentages.
+function rateMove(g,me,mv,worlds,plan){
+  const c=g.color[me],tie=g.cfg.tie,o=[0,0,0];let m=0;
   for(const world of worlds){
     const s=clone(world);apply(s,mv);
-    while(!over(s)){const q=s.turn;apply(s,greedyMove(s.board,s.hands[q],s.color[q],tie,.15));}
-    const v=value(tally(s.board,tie,s.deck).w,c);o[1-v]++;
+    while(!over(s)){const q=s.turn;DRAW=q===me?plan.draw:plan.theirDraw;apply(s,greedyMove(s.board,s.hands[q],s.color[q],tie,.15));}
+    DRAW=0;
+    const w=tally(s.board,tie,s.deck).w,k=w===2?1:w===c?0:2;
+    o[k]++;m+=plan.after(k,[...kinds(s.hands[me],c),...kinds(s.hands[1-me],1-c)]);
   }
-  return o.map(x=>100*x/worlds.length); // win, Royalty, loss
+  return{mv,p:o.map(x=>100*x/worlds.length),m:100*m/worlds.length};
 }
-function coachTurns(g,me,send){
+// The best way to rebuild: give up this seat, and keep only some cards.
+function rateRebuild(g,me,worlds,plan){
+  const c=g.color[me],h=g.hands[me],seen=new Set(),some=worlds.slice(0,200).map(w=>kinds(w.hands[1-me],1-c));
+  let best=null;
+  for(let mask=0;mask<1<<h.length;mask++){
+    const mine=kinds(h.filter((t,i)=>!(mask>>i&1)),c);
+    if(seen.has(''+mine))continue;seen.add(''+mine);
+    const m=100*some.reduce((a,k)=>a+plan.after(2,[...mine,...k]),0)/some.length;
+    if(!best||m>best.m)best={mv:{rebuild:h.map((t,i)=>i).filter(i=>mask>>i&1)},p:[0,0,100],m};
+  }
+  return best;
+}
+const isPlace=r=>!r.mv.swap&&!r.mv.camp&&!r.mv.rebuild;
+function rateAll(g,me,worlds,match){
+  let plan={after:o=>1-o/2,draw:0,theirDraw:0,worth:[1,.5,0]};
+  if(match){
+    const after=planMatch(match,g.first!==me),worth=[0,1,2].map(o=>after(o));
+    // What a Royalty seat is worth to you, on the scale where winning the district is 1 and losing it is -1.
+    plan={after,worth,draw:Math.max(-2,2*(worth[1]-worth[2])/Math.max(1e-6,worth[0]-worth[2])-1),theirDraw:-fear(match.score[2],match.target)};
+  }
+  const rows=moves(g).map(mv=>rateMove(g,me,mv,worlds,plan));
+  if(match)rows.push(rateRebuild(g,me,worlds,plan));
+  rows.sort((a,b)=>b.m-a.m);
+  // Anything but placing must be clearly better, because swaps and campaigns are worth saving and estimates are rough.
+  const place=rows.find(isPlace),top=rows.find(r=>!r.mv.rebuild);
+  let best=place&&top.m-place.m<=2.5*(plan.worth[0]-plan.worth[2])?place:top;
+  // In simulated matches, rebuilding paid off only when it looked at least 2 points better.
+  if(rows[0].mv.rebuild&&rows[0].m-top.m>=2)best=rows[0];
+  return{rows,best,worth:plan.worth};
+}
+// With a match, the coach picks the move that gives you the best chance of winning it. Without one, it looks at this district only.
+function coachTurns(g,me,send,match){
   const c=g.color[me],win=1<<c,safe=win|4;
   const worlds=Array.from({length:800},()=>imagine(g,me));
-  const rows=moves(g).map(mv=>({mv,p:tallyMove(g,me,mv,worlds)}));
-  const net=r=>r.p[0]-r.p[2],plain=r=>!r.mv.swap&&!r.mv.camp;
-  rows.sort((a,b)=>net(b)-net(a));
-  const place=rows.find(plain),top=rows[0];
-  let best=place&&!plain(top)&&net(top)-net(place)<=5?place:top;
+  const{rows,best,worth}=rateAll(g,me,worlds,match),legal=rows.filter(r=>!r.mv.rebuild);
   send({rows,best,verdict:'thinking'});
   const lock=solve(g,me,win,null);
-  if(lock.now())return send({rows,best:rows.find(r=>lock.after(r.mv))||best,verdict:'locked'});
+  if(lock.now())return send({rows,best:legal.find(r=>lock.after(r.mv))||best,verdict:'locked'});
   const hands=handsFrom(unseen(g,me),g.hands[1-me].length);
   const possible=hands.some(h=>solve(g,me,win,h).now());
   const guard=solve(g,me,safe,null);
   let guardRow=null;
-  if(guard.now()){guardRow=rows.find(r=>guard.after(r.mv));}
-  send({rows,best:!possible&&guardRow?guardRow:best,verdict:possible?'uncertain':'doomed',guard:!!guardRow});
+  if(guard.now()){guardRow=legal.find(r=>guard.after(r.mv));}
+  // If you can't win, stop them from scoring, unless a Royalty seat is no better for you or rebuilding is.
+  const block=!possible&&guardRow&&worth[1]>worth[2]&&!(best.mv.rebuild&&best.m>guardRow.m);
+  send({rows,best:block?guardRow:best,verdict:possible?'uncertain':'doomed',guard:!!guardRow});
 }
 function coachSimul(g,me,send){
   const k=need(g.cfg),c=g.color[me],tie=g.cfg.tie;

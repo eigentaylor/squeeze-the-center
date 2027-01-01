@@ -414,7 +414,7 @@ function backfire(board,{w,l}){
     {ballots:after,where:after.map(first),switched,gone:l,head:`One ${L} voter moves ${W} to first place`,
       text:`Nobody else changes. ${W} now has ${now[w]} first choices, which looks like good news. But ${L} is down to ${now[l]}, so ${L} is eliminated instead of Royalty.`},
     {ballots:after,where:after.map(t=>first(t)===l?2:first(t)),switched,late:new Set([...after.keys()].filter(i=>first(after[i])===l||switched.has(i))),gone:l,won:2,head:`${W} loses`,
-      text:`The other ${L} voters move to Royalty, which beats ${W} ${n-now[w]}–${now[w]}. ${W} won before, and lost only because a voter ranked it higher. This is called a monotonicity failure.`}];
+      text:`The other ${L} voters move to Royalty, which beats ${W} ${n-now[w]}–${now[w]}. ${W} won before, and lost only because a voter ranked it higher. How chaotic! This is called a monotonicity failure, and Ranked-choice voting is one of only a few voting systems that can exhibit this problem. Approval voting, Condorcet methods, and even Choose-one voting do not suffer from this issue.`}];
 }
 let lesson=null,lessonAt=0;
 function openLesson(title,steps){
@@ -450,22 +450,34 @@ function coach(yours){
   if(stopCoach){stopCoach();stopCoach=null;}
   if(!active)return;
   $('advice').textContent='The coach is thinking…';
-  stopCoach=runCoach(g,YOU,showAdvice,()=>{$('advice').textContent='The coach could not run in this browser.';});
+  stopCoach=runCoach(g,YOU,showAdvice,()=>{$('advice').textContent='The coach could not run in this browser.';},{target,score,level});
+}
+// "2 Black and 1 Royal Red", for a list of card types.
+function listCards(types){
+  const parts=[...LINE,4].map(t=>[t,types.filter(x=>x===t).length]).filter(x=>x[1]).map(([t,n])=>`${n} ${KINDS[t]}`);
+  return parts.length>1?`${parts.slice(0,-1).join(', ')} and ${parts.at(-1)}`:parts[0];
 }
 function describe(mv){
+  if(mv.rebuild)return`Rebuild the party, ${mv.rebuild.length?`discarding ${listCards(mv.rebuild.map(i=>g.hands[YOU][i]))}`:'keeping every card'}`;
   if(mv.camp)return`Campaign: ${nameOf(mv.t)} becomes ${nameOf(mv.to)}${mv.use===4?', with a joker':''}`;
   if(mv.swap)return`Swap your ${nameOf(mv.t)}`;
   return`Place ${mv.t===4?`a joker as ${nameOf(mv.as)}`:nameOf(mv.t)}`;
 }
 function showAdvice(a){
-  const verdict={thinking:'Checking whether the result is forced…',locked:'You can force a win, whatever the AI holds.',
-    doomed:'You can\'t force a win, whatever the AI holds.'+(a.guard?' But you can keep it from scoring.':''),
-    uncertain:'This depends on the AI\'s cards and choices.'}[a.verdict];
+  const verdict={thinking:'Checking whether this district is already decided…',locked:'You can force a win in this district, whatever the AI holds.',
+    doomed:'You can\'t force a win in this district, whatever the AI holds.'+(a.guard?' But you can keep the AI from scoring.':''),
+    uncertain:'This district depends on the AI\'s cards and choices.'}[a.verdict];
+  const pct=x=>Math.round(x)+'%',{best}=a,lines=[el('p','',el('b','',`Best move: ${describe(best.mv)}. `),verdict)];
+  // Say so when the match, not this district, is the reason.
+  const local=a.rows.reduce((x,r)=>r.p[0]>x.p[0]?r:x);
+  if(best.mv.rebuild)lines.push(el('p','','Giving up this seat for a better hand looks like your best chance in the match.'));
+  else if(local.p[0]-best.p[0]>=5&&best.m>=local.m)lines.push(el('p','',`${describe(local.mv)} wins this district more often, but this is better for the match.`));
   const body=el('tbody');
-  for(const r of a.rows)body.append(el('tr',r===a.best?'best':'',el('td','',(r===a.best?'★ ':'')+describe(r.mv)),...r.p.map(x=>el('td','',Math.round(x)+'%'))));
-  const head=el('thead','',el('tr','',...['Move','You','Royalty','AI'].map(x=>el('th','',x))));
-  $('advice').replaceChildren(el('p','',el('b','',`Best move: ${describe(a.best.mv)}. `),verdict),el('table','',head,body),
-    el('small','','Estimated chance that each side wins this district. The coach looks at this district only: it doesn\'t consider the match score, later districts or rebuilding.'));
+  for(const r of a.rows)body.append(el('tr',r===best?'best':'',el('td','',(r===best?'★ ':'')+describe(r.mv)),...r.p.map(x=>el('td','',pct(x))),el('td','',pct(r.m))));
+  const group=el('th','','Wins this district'),whole=el('th','','You win the match');group.colSpan=3;whole.rowSpan=2;
+  const head=el('thead','',el('tr','',el('th'),group,whole),el('tr','',...['Move','You','Royalty','AI'].map(x=>el('th','',x))));
+  $('advice').replaceChildren(...lines,el('table','',head,body),
+    el('small','',`These are estimates against the ${level==='mc'?'Strong':'Simple'} AI. The match column counts the score and the cards you would keep. In close calls, the coach prefers placing a voter to using your swap, your campaign or a rebuild.`));
 }
 
 $('coach').onchange=$('preview').onchange=()=>render();
