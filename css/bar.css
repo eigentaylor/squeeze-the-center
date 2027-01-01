@@ -19,7 +19,6 @@
 .strip { position: relative; height: 5rem; border-radius: 10px; background: #d9d3c4; }
 .cut .strip { height: 6.4rem; }
 .cells { position: absolute; inset: 5px; }
-.fixed .cells { background: repeating-linear-gradient(90deg, #0002 0 1px, transparent 1px calc(100% / 9)); }
 .half { position: absolute; z-index: 1; top: -12px; bottom: -12px; left: calc(50% - 1.5px); width: 3px; background: repeating-linear-gradient(#ffd25e 0 8px, #16181a 8px 13px); pointer-events: none; }
 .votebar .num { z-index: 2; top: 50%; transform: translate(-50%, -50%); color: #fff; font-size: 1.7rem; line-height: 1; pointer-events: none; text-shadow: 0 0 4px #000a, 0 0 2px #000a; }
 .cut .num { display: none; }
@@ -29,19 +28,19 @@
 .cell.k2 { --c: var(--red); --p: var(--paper); } .cell.k0 { --c: var(--black); --p: var(--paper); }
 .cell.k3 { --c: var(--royalred); --p: var(--paper-royal); } .cell.k1 { --c: var(--royalblack); --p: var(--paper-royal); }
 .cell.to1 { --to: var(--red); --top: var(--paper); } .cell.to0 { --to: var(--black); --top: var(--paper); } .cell.to2 { --to: var(--royalty); --top: var(--paper-royal); }
-.face, .cover, .ring { position: absolute; inset: 0; transition: left .5s, right .5s, top .4s, bottom .4s, background-color .4s, opacity .4s; }
+.face, .cell > .cover, .ring { position: absolute; inset: 0; transition: left .5s, right .5s, top .4s, bottom .4s, background-color .4s, opacity .4s; }
 /* A gap between the sides closes when they merge. */
 .start > .face, .start > .cover, .start > .ring { left: 3px; border-radius: 7px 0 0 7px; }
 .end > .face, .end > .cover, .end > .ring { right: 3px; border-radius: 0 7px 7px 0; }
 .start.end > .face, .start.end > .cover, .start.end > .ring { border-radius: 7px; }
 .face { background: var(--c); }
-.cover { background: var(--to, var(--c)); transform: scaleX(0); transform-origin: right; }
-.fromleft > .cover { transform-origin: left; }
-.moved > .cover { transform: none; transition: transform var(--sweep) linear calc(.25s + var(--wait) * var(--sweep)), left .5s, right .5s; }
+.cell > .cover { background: var(--to, var(--c)); transform: scaleX(0); transform-origin: right; }
+.cell.fromleft > .cover { transform-origin: left; }
+.cell.moved > .cover { transform: none; transition: transform var(--sweep) linear calc(.25s + var(--wait) * var(--sweep)), left .5s, right .5s; }
 /* A thin line between two votes of one side. */
 .solid .cell:not(.end) > .face, .solid .cell:not(.end) > .cover { box-shadow: inset -1px 0 #fff4; }
 /* The side that is out gives way, before the others sweep over it. */
-.gone > .face, .moved > .face { top: 16%; bottom: 16%; opacity: .6; }
+.cell.gone > .face, .cell.moved > .face { top: 16%; bottom: 16%; opacity: .6; }
 .sym, .star { display: none; }
 .joker > .star { display: block; position: absolute; z-index: 2; top: .15rem; right: .45rem; color: #ffd25e; font-size: .85rem; line-height: 1; }
 .changed > .ring { box-shadow: inset 0 0 0 4px var(--gold); }
@@ -62,10 +61,29 @@
 .cut .moved .sym .one { top: 82%; transform: translate(-50%, -50%) scale(.48); }
 .cut .moved .sym .two { top: 40%; transform: translate(-50%, -50%); }
 
+/* The cards beside or on a solid bar. */
+.votebar .minis { z-index: 2; height: 4.7rem; margin-top: .6rem; }
+.minis .card { width: 3.2rem; height: 4.1rem; border-width: 2px; border-radius: 7px; }
+.minis .card .first { font-size: 1.8rem; } .minis .card .second { font-size: .85rem; white-space: nowrap; } .minis .card .name { display: none; }
+.minis .card.selected { transform: none; }
+.minis .card.gone { opacity: .65; outline: 2px dashed var(--gold); }
+.minis .card.moved { outline: 2px solid var(--gold); }
+.minis .fresh { animation: arrive .5s; }
+@keyframes arrive { from { opacity: 0; transform: translateY(1rem) scale(.8); } }
+.votebar [data-lit] .ring { background: #fff4; box-shadow: inset 0 0 0 3px #fff; }
+.votebar .mini[data-lit] .card { background: #fff; box-shadow: 0 0 0 3px #6ea8ff; }
+.under .feet { display: none; }
+.played .minis { max-width: 34rem; }
+.on .strip { height: 5.8rem; } .on .num { display: none; } .votebar.on .foot { padding: 0; background: none; color: var(--text); font-size: .8rem; }
+.on .minis { position: absolute; inset: 0; height: auto; margin: 0; pointer-events: none; } .on .mini { top: calc(50% - 2.05rem); }
+
 @media (max-width: 36rem) {
+  .minis .card { width: 1.95rem; height: 2.9rem; } .minis .card .first { font-size: 1.2rem; } .minis .card .second { font-size: .62rem; }
+  .votebar .minis { height: 3.4rem; } .on .strip { height: 4.4rem; } .on .mini { top: calc(50% - 1.45rem); }
+  .votebar.on .foot { width: 2.2rem; font-size: .62rem; white-space: normal; }
   .head span { font-size: .72rem; } .foot { font-size: .62rem; } .solid .foot { padding: 0 .1rem; font-size: .68rem; }
   .cut .foot { width: 2.2rem; }
   .cut .strip { height: 5.2rem; } .cut .sym span { font-size: 1.6rem; }
   .votebar .num { font-size: 1.35rem; }
 }
-@media (prefers-reduced-motion: reduce) { .votebar, .votebar * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .votebar, .votebar * { transition: none !important; animation: none !important; } }

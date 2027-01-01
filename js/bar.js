@@ -11,47 +11,75 @@ const first=t=>roy(t)?2:col(t),second=t=>roy(t)?col(t):2;
 // MOVED: its voters have moved.
 const FULL=0,FIRST=1,OUT=2,MOVED=3;
 function el(tag,cls,...kids){const e=document.createElement(tag);if(cls)e.className=cls;e.append(...kids);return e;}
+function sign(side,cls=''){return el('span',`s${side} ${cls}`.trim(),SIGN[side]);}
+function card(t,click){
+  const e=el(click?'button':'div',`card k${t}${t<4&&roy(t)?' royal':''}`);
+  if(t===4){e.append(el('span','first','★'),el('span','name','Joker'));e.setAttribute('aria-label','Joker: becomes any voter');}
+  else{
+    const then=el('span','second','→ ');then.append(sign(second(t)));
+    e.append(sign(first(t),'first'),then,el('span','name',KINDS[t]));
+    e.setAttribute('aria-label',`${KINDS[t]}: votes ${SIDES[first(t)]}, then ${SIDES[second(t)]}`);
+  }
+  if(click)e.onclick=click;else e.setAttribute('role','img');
+  return e;
+}
 
-// The versions to compare. cut draws every voter as a card. fixed gives each voter 1/9 of the bar, so that the colors
-// close in from the ends. Without it, the voters so far share the whole bar.
-const BARS=[['solid','Solid bar'],['cut','Card bar'],['solid fixed','Solid bar, closing in'],['cut fixed','Card bar, closing in']];
+// The versions to compare. cut makes the bar out of cards. The solid bars can also show the cards themselves: under lines
+// each one up below its vote, on lays it on top of its vote, and played keeps them in the order they were played.
+const BARS=[['solid','Solid bar'],['solid under','Cards under the bar'],['solid on','Cards on the bar'],['solid played','Cards in the order played'],['cut','Bar made of cards']];
 
-// A bar for a district of N voters. Keep it and call update() for each change: its parts move to their new places.
-function makeBar(look,N){
-  const fixed=look.includes('fixed'),cut=look.includes('cut'),cells=new Map();
+// Keep a bar and call update() for each change: its parts move to their new places.
+function makeBar(look){
+  const has=x=>look.split(' ').includes(x),words=has('cut')||has('on'),shown=has('under')||has('on')||has('played'),cells=new Map(),minis=new Map();
   const heads=[0,1,2].map(s=>el('div','head',el('span','',SIDES[s]),el('b','')));
   const nums=KINDS.slice(0,4).map(()=>el('b','num'));
-  const feet=[0,1,2,3].map(t=>cut?el('div','foot',el('b',''),' ',KINDS[t]):el('div','foot',el('span',`s${first(t)}`,SIGN[first(t)]),'→',el('span',`s${second(t)}`,SIGN[second(t)])));
-  const inner=el('div','cells',el('div','half'),...nums),caption=el('p','caption');
-  const root=el('div',`votebar ${look}`,el('div','row heads',...heads),el('div','strip',inner),el('div','row feet',...feet),caption);
+  const feet=[0,1,2,3].map(t=>words?el('div','foot',el('b',''),' ',KINDS[t]):el('div','foot',el('span',`s${first(t)}`,SIGN[first(t)]),'→',el('span',`s${second(t)}`,SIGN[second(t)])));
+  const inner=el('div','cells',el('div','half'),...nums),caption=el('p','caption'),row=el('div','row minis');
+  // The voters in the bar already say all this to screen readers and the keyboard.
+  row.setAttribute('aria-hidden','true');if(has('on'))inner.append(row);
+  const root=el('div',`votebar ${look}`,el('div','row heads',...heads),el('div','strip',inner),el('div','row feet',...feet),...shown&&!has('on')?[row]:[],caption);
   root.setAttribute('role','group');
-  caption.textContent=`Dashed line: half of ${fixed?`all ${N} votes`:'the votes so far'}. A color that crosses it has a majority.`;
+  caption.textContent=`Dashed line: half of the votes so far. A color that crosses it has a majority.${has('played')?' Point at a card to find its vote.':''}`;
   // Puts a label over the middle of cells a to b (not included), or hides it.
-  const label=(e,a,b,scale)=>{e.classList.toggle('none',a===b);if(a!==b)e.style.left=`${50*(a+b)/scale}%`;};
+  const label=(e,a,b,n)=>{e.classList.toggle('none',a===b);if(a!==b)e.style.left=`${50*(a+b)/n}%`;};
+  // Pointing at a card lights up its vote, and the other way around.
+  const light=(id,on)=>{for(const x of[cells,minis])x.get(id)?.toggleAttribute('data-lit',on);};
+  const link=(e,id)=>{e.onpointerenter=()=>light(id,true);e.onpointerleave=()=>light(id,false);};
 
+  // Draws the card for voter i, which is number k from the left in the bar.
+  function mini(id,i,k,n,t,marks,click,joker){
+    let e=minis.get(id);
+    const fresh=e?.dataset.kind!==String(t);
+    if(!e){e=el('div','mini');minis.set(id,e);row.append(e);link(e,id);}
+    const c=card(t,click);
+    if(click)c.tabIndex=-1;
+    if(joker)c.append(el('span','badge','★'));
+    for(const m in marks)c.classList.toggle(m,marks[m]);
+    if(fresh)c.classList.add('fresh');
+    e.dataset.kind=t;e.style.left=`${has('played')?100*(i+.5)/9:100*(k+.5)/n}%`;
+    e.replaceChildren(c);
+  }
   // ids name the voters, so that each one keeps its own cell. pick(i) is what a click on voter i does, or null.
   function update({board,ids=[...board.keys()],jk=[],stage=null,out=null,won=null,changed=new Set(),pick=()=>null,covering=null}){
-    const n=board.length,scale=fixed?N:Math.max(n,1),moved=stage===MOVED&&out!==null&&out>=0;
+    const n=Math.max(board.length,1),moved=stage===MOVED&&out!==null&&out>=0;
     const leaves=t=>moved&&first(t)===out,side=t=>leaves(t)?second(t):first(t);
     // New voters of each color go at its front, next to the center.
     const order=[...board.keys()].sort((a,b)=>LINE.indexOf(board[a])-LINE.indexOf(board[b])||(col(board[a])?a-b:b-a));
-    const size=s=>board.filter(t=>side(t)===s).length,total=[0,1,2].map(size),open=scale-n;
-    // Any open space is split between both sides of Royalty.
-    const shift=[open,0,open/2],at=new Map(order.map((i,k)=>[i,k+shift[side(board[i])]]));
-    const span=test=>{const x=order.filter(i=>test(board[i])).map(i=>at.get(i));return x.length?[x[0],x.at(-1)+1]:[0,0];};
+    const size=s=>board.filter(t=>side(t)===s).length,total=[0,1,2].map(size);
+    const span=test=>{const x=[...order.keys()].filter(k=>test(board[order[k]]));return x.length?[x[0],x.at(-1)+1]:[0,0];};
 
-    for(const[id,cell]of cells)if(!ids.includes(id)){cell.remove();cells.delete(id);}
+    for(const x of[cells,minis])for(const[id,e]of x)if(!ids.includes(id)){e.remove();x.delete(id);}
     order.forEach((i,k)=>{
-      const t=board[i],id=ids[i],place=at.get(i),click=pick(i);
+      const t=board[i],id=ids[i],click=pick(i);
       let cell=cells.get(id);
       if(!cell){
         cell=el('button','cell',el('span','face'),el('span','cover'),el('span','sym',el('span','one'),el('span','two')),el('span','star','★'),el('span','ring'));
         // It grows out of its left edge.
-        cell.style.left=`${100*place/scale}%`;cell.style.width='0';
+        cell.style.left=`${100*k/n}%`;cell.style.width='0';link(cell,id);
         cells.set(id,cell);inner.append(cell);cell.getBoundingClientRect();
       }
-      cell.style.left=`${100*place/scale}%`;cell.style.width=`${100/scale}%`;
-      const edge=d=>{const j=order[k+d];return j===undefined||side(board[j])!==side(t)||Math.abs(at.get(j)-place)>1.01;};
+      cell.style.left=`${100*k/n}%`;cell.style.width=`${100/n}%`;
+      const edge=d=>{const j=order[k+d];return j===undefined||side(board[j])!==side(t);};
       const go=leaves(t),left=second(t)===1||first(t)===0,same=order.filter(j=>board[j]===t),spot=same.indexOf(i);
       // A side that takes over voters sweeps across them, starting from its own end.
       cell.style.setProperty('--wait',go?left?spot:same.length-1-spot:0);
@@ -62,20 +90,21 @@ function makeBar(look,N){
       cell.disabled=!click;cell.onclick=click;
       cell.setAttribute('aria-label',`${KINDS[t]} voter${jk[i]?', played as a joker':''}${click?'. Choose this voter':''}`);
       cell.title=KINDS[t];
+      if(shown)mini(id,i,k,n,t,{gone:stage===OUT&&first(t)===out,moved:go,changed:changed.has(i),cover:!!click,selected:covering===i},click,jk[i]);
     });
     heads.forEach((e,s)=>{
-      label(e,...span(t=>side(t)===s),scale);
+      label(e,...span(t=>side(t)===s),n);
       const gone=stage===OUT&&s===out;
       e.classList.toggle('gone',gone);e.classList.toggle('won',s===won);
       if(!total[s])return;
       e.firstChild.textContent=SIDES[s]+(gone?' is out':s===won?' wins':'');e.lastChild.textContent=total[s];
     });
-    feet.forEach((e,t)=>{label(e,...span(x=>x===t),scale);if(cut)e.firstChild.textContent=board.filter(x=>x===t).length;});
+    feet.forEach((e,t)=>{label(e,...span(x=>x===t),n);if(words)e.firstChild.textContent=board.filter(x=>x===t).length;});
     // One number for each kind, and then one for each side when voters have moved.
     nums.forEach((e,t)=>{
       const lead=LINE.find(x=>first(x)===first(t)&&board.includes(x));
       const[a,b]=moved?t===lead&&first(t)!==out?span(x=>side(x)===first(t)):[0,0]:span(x=>x===t);
-      label(e,a,b,scale);if(a!==b)e.textContent=b-a;
+      label(e,a,b,n);if(a!==b)e.textContent=b-a;
     });
     root.classList.toggle('compare',stage===FIRST);
     root.setAttribute('aria-label',`Votes: ${[1,2,0].map(s=>`${SIDES[s]} ${total[s]}`).join(', ')}`);

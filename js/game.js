@@ -149,18 +149,6 @@ function step(){
 }
 
 // ---- Drawing ----
-function sign(side,cls=''){return el('span',`s${side} ${cls}`.trim(),SIGN[side]);}
-function card(t,click){
-  const e=el(click?'button':'div',`card k${t}${t<4&&roy(t)?' royal':''}`);
-  if(t===4){e.append(el('span','first','★'),el('span','name','Joker'));e.setAttribute('aria-label','Joker: becomes any voter');}
-  else{
-    const then=el('span','second','→ ');then.append(sign(second(t)));
-    e.append(sign(first(t),'first'),then,el('span','name',KINDS[t]));
-    e.setAttribute('aria-label',`${KINDS[t]}: votes ${SIDES[first(t)]}, then ${SIDES[second(t)]}`);
-  }
-  if(click)e.onclick=click;else e.setAttribute('role','img');
-  return e;
-}
 function render(){
   const yours=!done&&!result&&g.turn===YOU&&(!online||online.up&&!online.sent),champ=champion();
   const legal=yours?moves(g):[];
@@ -225,7 +213,7 @@ function countLanes(){
 let bar=null,barKey='';
 function renderBar(pick){
   const look=$('view').value,key=`${matches}/${log[0].n}/${look}`;
-  if(key!==barKey){bar=makeBar(look,RULES.N);barKey=key;}
+  if(key!==barKey){bar=makeBar(look);barKey=key;}
   if(bar.root.parentElement!==$('board'))$('board').replaceChildren(bar.root);
   bar.update({board:g.board,jk:g.jk,stage,out:result?.out??null,won:done&&stage!==null&&!counting()?result.w:null,changed,pick,covering});
 }
@@ -574,8 +562,8 @@ function showAdvice(a){
 $('coach').onchange=$('preview').onchange=()=>render();
 $('view').append(...BARS.map(([look,name])=>new Option(name,look)));
 // Remembered for next time, if the browser allows it.
-try{$('view').value=localStorage.getItem('squeeze-view')??'solid';}catch{$('view').value='solid';}
-if(!$('view').value)$('view').value='cards';
+try{$('view').value=localStorage.getItem('squeeze-view');}catch{/* Use the first bar. */}
+if(!$('view').value)$('view').value='solid';
 $('view').onchange=()=>{try{localStorage.setItem('squeeze-view',$('view').value);}catch{/* Just use it now. */}render();};
 // Whether picking a color invites a friend or starts a match against the AI.
 let inviting=false;
@@ -600,7 +588,7 @@ $('lessonnext').onclick=()=>showLesson((lessonAt+1)%lesson.length);
 $('lessonclose').onclick=()=>$('lesson').close();
 // A click outside the box closes it.
 $('lesson').onclick=e=>{const b=$('lesson').getBoundingClientRect();if(e.target===$('lesson')&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))$('lesson').close();};
-$('examples').replaceChildren(lessonButtons([2,2,2,2,1,0,0,0,0])[0],lessonButtons([2,2,2,1,3,1,0,0,0])[1]);
+$('examples').replaceChildren(lessonButtons([2,2,2,1,1,0,0,0,0])[0],lessonButtons([2,2,2,1,3,1,0,0,0])[1]);
 $('skip').onclick=finishCount;
 $('replay').onclick=()=>showStage(FULL);
 $('key').replaceChildren(...[...LINE,4].map(t=>card(t)));

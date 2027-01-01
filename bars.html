@@ -13,6 +13,7 @@
   #controls { position: sticky; top: 0; z-index: 5; }
   #controls .actions + .actions { margin-top: .5rem; }
   #bars .can:not(:hover):not(:focus-visible) > .ring { border: 0; }
+  #bars .cover:not(:hover) { outline: 0; }
   #say { min-height: 1.5em; font-weight: 600; }
 </style>
 </head>
@@ -32,7 +33,7 @@
 <script src="js/bar.js"></script>
 <script>
 'use strict';
-const N=9,$=id=>document.getElementById(id),bars=BARS.map(([look,name])=>({name,...makeBar(look,N)}));
+const N=9,$=id=>document.getElementById(id),bars=BARS.map(([look,name])=>({name,...makeBar(look)}));
 let voters=[],nextId=0,stage=null,timer=0;
 const button=(text,run)=>{const b=el('button','',text);b.onclick=run;return b;};
 const voter=t=>({id:nextId++,t});
