@@ -181,7 +181,7 @@ function endPanel() {
     say('This is a ', strong('center squeeze'), ': everyone else had the Independent as their second choice, but the Independent had too few first choices to stay in the race.')]
   };
   const list = el('ul', '', el('li', '', 'A match is 7 districts. Each one fills a seat, and the most seats wins.'),
-    el('li', '', 'The Independent can win seats too. If you can\'t win a district, helping them is better than letting your opponent have it.'),
+    el('li', '', 'The Independent can win seats too, but loses any tie for fewest first choices. If you can\'t win a district, helping them is better than letting your opponent have it.'),
     el('li', '', 'You keep the cards you don\'t play. If your hand is hopeless, you can ', strong('rebuild the party'), ': give up the seat, and discard as many cards as you like.'));
   return { title: 'You\'re ready to play', text: [list], buttons: [play, button('Start over', startTour)] };
 }
