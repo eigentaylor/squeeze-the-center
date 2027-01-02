@@ -119,15 +119,15 @@ function enter(i) {
     me.busy = false;
     me.past.push({ at: i, g: clone(g), lines: log[0].lines.slice(), changed: new Set(changed) });
     render();
-    return lookAt(s.next ? 'table' : 'actions');
+    return lookAt(!s.next ? 'actions' : s.look === '#hand' ? 'hand' : 'table');
   }
   render(); lookAt('table');
   setTimeout(() => { if (tour === me && me.at === i) act(addVoter(s.ai)); }, 900);
 }
-// Scrolls to the table, or down to your hand and the buttons under it, if they don't fit on the screen.
+// Scrolls to the table, or down to your hand or the buttons under it, if they don't fit on the screen.
 function lookAt(part) {
   const behavior = lessMotion() ? 'auto' : 'smooth';
-  if (part === 'table') scrollTo({ top: 0, behavior }); else $('actions').scrollIntoView({ block: 'nearest', behavior });
+  if (part === 'table') scrollTo({ top: 0, behavior }); else $(part).scrollIntoView({ block: 'nearest', behavior });
 }
 // Puts the table back to how it was at the start of a step.
 function returnTo(past) {
@@ -202,7 +202,7 @@ function lostPanel() {
 }
 const canStillWin = now => { const real = g; g = now; try { return canWin(); } finally { g = real; } };
 
-let tourShown = '';
+let tourShown = '', tourMode = null;
 function renderTour() {
   const s = STEPS[tour.at], ended = done && !counting();
   const { title, text, buttons } = ended ? endPanel() : result ? countPanel() :
@@ -213,7 +213,7 @@ function renderTour() {
   if (key !== tourShown) {
     tourShown = key;
     const inside = $('tour').contains(document.activeElement);
-    const back = button('Back', tourBack); back.disabled = tour.busy && !result || result && stage === null || !result && tour.past.length < 2;
+    const back = button('Back', tourBack); back.id = 'tourback'; back.disabled = tour.busy && !result || result && stage === null || !result && tour.past.length < 2;
     for (const b of buttons) b.disabled = tour.busy && !result;
     $('tourtitle').textContent = title; $('tourtext').replaceChildren(...text);
     // After a loss, trying again is the way back.
@@ -223,6 +223,8 @@ function renderTour() {
     if (inside) ($('tourbuttons').querySelector('.main:not(:disabled)') ?? $('tourtitle')).focus({ preventScroll: true });
   }
   point(s);
+  // A card or a button can open more choices below.
+  if (mode !== tourMode) { tourMode = mode; if (mode) lookAt('actions'); }
 }
 // Shows where to click next. When only one move will do, everything else is turned off.
 function point(s) {

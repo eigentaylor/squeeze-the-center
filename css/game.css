@@ -68,7 +68,7 @@ button.main { border-color: var(--gold); background: var(--gold); color: #1a1508
 .look { border-radius: 10px; animation: look 1.3s ease-in-out infinite alternate; }
 @keyframes look { from { box-shadow: 0 0 0 2px var(--gold); } to { box-shadow: 0 0 0 5px var(--gold), 0 0 16px var(--gold); } }
 @media (prefers-reduced-motion: reduce) { .look { animation: none; box-shadow: 0 0 0 4px var(--gold); } }
-#actions { scroll-margin-bottom: 1rem; }
+#actions, #hand { scroll-margin-bottom: 1rem; }
 body:not(.touring) #tour { display: none; }
 /* The rest of the match can wait until you play one. */
 .touring :is(#new, #scores, #foe, #skillmenu, #status, #result, #ending, #lessons, #table > .actions) { display: none; }
@@ -227,4 +227,43 @@ tr.best { font-weight: 700; }
   .lane .card .badge { display: none; }
   .lane .card.switched .badge { top: -.1rem; right: .05rem; font-size: .65rem; }
   #lessontext { min-height: 15rem; }
+}
+
+/* The tutorial on a phone. Here the panel would cover the voters if it stayed in view, so it is a part of the page instead,
+   and whatever can wait is left out, so that the panel, the voters and your hand fit on the screen together. */
+@media (max-width: 36rem), (max-height: 30rem) {
+  .touring :is(header, #table > .bar, #hint, #tourleave span, #actions .action span) { display: none; }
+  .touring .play section { margin-bottom: .5rem; padding: .5rem .7rem; }
+  /* Back and Leave share a line with the title. */
+  .touring #tour { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; box-shadow: none; }
+  .touring #tour > .bar, .touring #tourbuttons { display: contents; }
+  .touring #tourtitle { flex: 1; }
+  .touring #tourback { order: 1; padding: .2rem .6rem; font-size: .85rem; }
+  .touring #tourleave { order: 2; }
+  .touring #tourtext { order: 3; flex: 0 0 100%; min-height: 4.2rem; font-size: .93rem; line-height: 1.4; }
+  .touring #tourtext p { margin: .35rem 0; }
+  .touring #tourbuttons button:not(#tourback) { order: 4; margin-top: .2rem; padding: .3rem .8rem; }
+  .touring #tourprogress { order: 5; margin-top: .5rem; }
+  /* The AI's cards and the draw pile stay, because cards fly from there. */
+  .touring #foerow { margin-top: 0; }
+  .touring #foehand { min-height: 2rem; }
+  .touring #foerow .card { width: 1.55rem; height: 2rem; }
+  .touring #piles > div { display: flex; flex-direction: row-reverse; align-items: center; gap: .3rem; }
+  .touring #board { margin: .2rem 0 0; }
+  .touring .votebar .feet { height: 2.9rem; }
+  .touring .votebar .caption { font-size: .8rem; line-height: 1.35; }
+  .touring .play:has(#actions > *) .caption { display: none; }
+  .touring #hand { margin: .5rem 0; }
+  .touring #actions { display: flex; }
+  .touring #actions button { flex: 1 1 auto; padding: .4rem .6rem; text-align: center; }
+}
+/* A phone on its side has room for the panel beside the table. */
+@media (min-width: 36.01rem) and (max-height: 30rem) {
+  .touring .play > :first-child { display: grid; grid-template-columns: 19rem minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 .5rem; align-items: start; }
+  .touring #tour { position: sticky; grid-row: span 2; max-height: calc(100dvh - .8rem); overflow-y: auto; }
+  .touring #handtitle { display: none; }
+  .touring .votebar .feet { height: 3.1rem; } .touring .foot { font-size: .7rem; }
+  .touring #hand { gap: .35rem; margin: .2rem 0 .5rem; }
+  .touring #hand .card { width: 3.15rem; height: 4.9rem; border-width: 2px; }
+  .touring #hand .first { font-size: 1.8rem; } .touring #hand .second { font-size: .95rem; } .touring #hand .name { font-size: .58rem; }
 }
