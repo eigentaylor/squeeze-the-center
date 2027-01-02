@@ -1,7 +1,7 @@
 // Squeeze the Center: connects two browsers. Copyright (C) 2026 eigentaylor. SPDX-License-Identifier: AGPL-3.0-or-later.
 // PeerJS's free service introduces the browsers, and then they talk directly (WebRTC). Messages are plain objects with a type.
 'use strict';
-const ROOM='squeeze-the-center-',VERSION=1;
+const ROOM='squeeze-the-center-',VERSION=2;
 // In milliseconds: time between signs of life, silence that means the connection is lost, wait before trying again, and
 // how long one try may take.
 const BEAT=3000,SILENCE=12000,RETRY=3000,PATIENCE=20000;

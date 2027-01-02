@@ -11,11 +11,11 @@ test('counting follows the rules',()=>{
   const w=(...p)=>{const r=tally(many(...p),'royal');return[r.w,r.out];};
   assert.deepEqual(w([B,5],[RR,4]),[0,null]);           // majority
   assert.deepEqual(w([B,4],[R,3],[RR,2]),[1,2]);        // squeeze: red royals decide
-  assert.deepEqual(w([B,3],[R,3],[RB,2],[RR,1]),[0,2]); // three-way tie: Royalty goes out
-  assert.deepEqual(w([B,4],[R,2],[RR,3]),[2,1]);        // Red goes out, so Royalty wins
+  assert.deepEqual(w([B,3],[R,3],[RB,2],[RR,1]),[0,2]); // three-way tie: the Independent goes out
+  assert.deepEqual(w([B,4],[R,2],[RR,3]),[2,1]);        // Red goes out, so the Independent wins
   assert.deepEqual(w([RB,5],[R,4]),[2,null]);
 });
-test('every full district has one clear winner, and a squeezed Royalty beats both colors',()=>{
+test('every full district has one clear winner, and a squeezed Independent beats both colors',()=>{
   for(let b=0;b<=9;b++)for(let rb=0;b+rb<=9;rb++)for(let r=0;b+rb+r<=9;r++){
     const c=many([B,b],[RB,rb],[R,r],[RR,9-b-rb-r]),res=tally(c,'royal');
     assert.equal(winners(c,'royal'),1<<res.w);
@@ -53,7 +53,7 @@ test('the running count matches the real one, and handles ties on a partial dist
   assert.deepEqual(now([B,1],[R,1]),[-1,2]);          // dead heat
   assert.deepEqual(now([B,1],[R,1],[RR,2]),[2,-1]);   // the colors tie for fewest
 });
-test('after any center squeeze, Royalty wins if enough losing voters rank it first',()=>{
+test('after any center squeeze, the Independent wins if enough losing voters rank it first',()=>{
   let squeezes=0,backfires=0;
   for(let b=0;b<=9;b++)for(let rb=0;b+rb<=9;rb++)for(let r=0;b+rb+r<=9;r++){
     const c=many([B,b],[RB,rb],[R,r],[RR,9-b-rb-r]),t=tally(c,'royal'),x=squeezeLessons(c);
@@ -93,65 +93,95 @@ test('random matches never lose or duplicate a card',()=>{
     }
   }
 });
+test('only the color with more voters can win a district, and otherwise an Independent leans to it',()=>{
+  for(let b=0;b<=9;b++)for(let rb=0;b+rb<=9;rb++)for(let r=0;b+rb+r<=9;r++){
+    const c=many([B,b],[RB,rb],[R,r],[RR,9-b-rb-r]),{f,w}=tally(c,'royal'),o=[0,1].map(x=>outcome(c,'royal',x));
+    assert.equal(o[0]+o[1],3);                      // the two players see opposite outcomes
+    assert.equal(o[0]<2,b+rb>4);
+    assert.equal(o[0]===1||o[0]===2,w===2);
+    if(w===2)assert.ok(f[0]<5&&f[1]<5);             // it beats both colors one-on-one
+  }
+});
+test('the most seats wins, leans break ties, and a full legislature always has a winner',()=>{
+  const d=(...s)=>decided(s,7);
+  assert.equal(d(4,0,0,0),1);assert.equal(d(0,0,0,4),-1);
+  assert.equal(d(3,0,0,2),0);                       // two to come: 3-4 is still possible
+  assert.equal(d(3,2,0,1),1);                       // one to come: at worst 3-2
+  assert.equal(d(3,1,0,2),1);                       // one to come: at worst 3-3, and the lean decides
+  assert.equal(d(3,0,1,2),0);
+  assert.equal(d(3,1,0,3),1);assert.equal(d(2,0,3,2),-1);
+  assert.equal(d(2,0,4,1),1);                       // leans never outweigh a seat
+  assert.equal(d(0,3,3,0),0);assert.equal(d(0,4,3,0),1);
+  // Settled means settled: whatever comes next gives the same answer.
+  const check=s=>{const n=s.reduce((a,b)=>a+b),now=decided(s,7);
+    if(n===7){assert.notEqual(now,0);return new Set([now]);}
+    const all=new Set([0,1,2,3].flatMap(o=>[...check(s.map((x,i)=>x+(i===o)))]));
+    assert.equal(now,all.size===1?[...all][0]:0);return all;};
+  check([0,0,0,0]);
+});
 test('the match AI plays legal moves and rebuilds only when a seat is not fatal',()=>{
-  let rebuilds=0;
-  for(let m=0;m<25;m++){
-    const score=[m%3,(m>>1)%3,(m>>2)%3],g=newGame(CFG,m%2);
+  const score=()=>{const s=[0,0,0,0];for(let n=Math.random()*7|0;n>0;n--)s[Math.random()*4|0]++;return s;};
+  for(let m=0;m<40;m++){
+    // The legislature, and the Lab's race to 3 seats.
+    const match=m%4?{size:7,score:score()}:{target:3,score:[m%3,(m>>1)%3,(m>>2)%3],competing:true},g=newGame(CFG,m%2);
     while(!over(g)){
-      const p=g.turn,mv=matchMove(g,'mc',20,{target:3,score,competing:true});
-      assert.deepEqual([LAM,DRAW],[0,0]);
-      if(mv.rebuild){rebuilds++;assert.ok(score[1-p]+1<3);assert.ok(mv.rebuild.every(i=>i<g.hands[p].length));break;}
+      const p=g.turn,mv=matchMove(g,'mc',20,match);
+      assert.deepEqual([LAM,MID],[0,NONE]);
+      if(mv.rebuild){
+        const s=match.score;
+        if(match.target)assert.ok(s[1-p]+1<3);
+        else{const lost=s.slice();lost[p?0:3]++;assert.notEqual(decided(lost,7),p?1:-1);}
+        assert.ok(mv.rebuild.every(i=>i<g.hands[p].length));break;
+      }
       assert.ok(moves(g).some(x=>JSON.stringify(x)===JSON.stringify(mv)));apply(g,mv);
     }
   }
 });
 test('match planning follows the score and the cards you keep',()=>{
-  const usual=(score,o,level='mc',target=3)=>planMatch({target,score,level},true)(o);
+  const usual=(score,o,level='mc')=>planMatch({size:7,score,level},true)(o);
   for(const level of['greedy','mc']){
-    assert.equal(usual([2,0,0],0,level),1);           // your last seat
-    assert.equal(usual([2,2,0],2,level),0);           // their last seat
-    assert.equal(usual([2,2,2],1,level),0);           // Royalty's last seat
-    for(const s of[[0,0,0],[1,1,1],[2,1,0]]){
-      const[w,r,l]=[0,1,2].map(o=>usual(s,o,level));
-      assert.ok(w>r&&w>l&&w<=1&&Math.min(r,l)>=0,`${level} ${s}: ${w} ${r} ${l}`);
+    assert.equal(usual([3,0,0,0],0,level),1);         // a majority
+    assert.equal(usual([2,0,0,3],3,level),0);
+    assert.equal(usual([3,0,0,3],1,level),1);         // the last seat, with a tie to break
+    assert.equal(usual([3,0,0,3],2,level),0);
+    for(const s of[[0,0,0,0],[1,1,1,1],[2,1,0,1]]){
+      const w=[0,1,2,3].map(o=>usual(s,o,level));
+      assert.ok(w[0]>w[1]&&w[1]>=w[2]&&w[2]>w[3]&&w[0]<=1&&w[3]>=0,`${level} ${s}: ${w}`);
     }
     // Keeping your own cards beats keeping theirs.
-    const after=planMatch({target:3,score:[0,0,0],level},true);
-    assert.ok(after(2,[3,0,0,0,0,0,1,0])>after(2,[0,0,3,0,0,0,1,0]));
+    const after=planMatch({size:7,score:[0,0,0,0],level},true);
+    assert.ok(after(3,[3,0,0,0,0,0,1,0])>after(3,[0,0,3,0,0,0,1,0]));
   }
 });
 test('the coach never rebuilds when that loses the match, and finds the winning move',()=>{
   const g=newGame(CFG,0);g.color=[1,0];g.hands[0]=[B,B,B,B,RB,RB];
-  const advice=score=>{let a;coachTurns(g,0,x=>{a=x;},{target:3,score,level:'mc'});return a;};
-  const a=advice([0,2,0]);
+  const advice=score=>{let a;coachTurns(g,0,x=>{a=x;},{size:7,score,level:'mc'});return a;};
+  const a=advice([1,0,0,3]);
   assert.ok(!a.best.mv.rebuild);
-  assert.equal(a.rows.find(r=>r.mv.rebuild).m,0);
+  assert.equal(a.rows.find(r=>r.mv.rebuild).m,0);assert.equal(a.why.loses,2); // at best 3-3, and then that lean decides
   // One voter to go, and only Red wins it.
   const h=newGame(CFG,0);h.color=[1,0];h.board=many([R,4],[B,3],[RB,1]);h.phys=h.board.slice();h.jk=h.board.map(()=>false);
   h.hands=[[R,B],[B,RB]];h.turn=0;h.ply=7;h.first=0;h.swaps=[0,0];h.camp=[0,0];
   while(turnAt(h,h.ply)!==0)h.ply++;
-  let last;coachTurns(h,0,x=>{last=x;},{target:3,score:[0,0,0],level:'greedy'});
-  assert.equal(last.verdict,'locked');assert.equal(last.best.mv.t,R);assert.equal(DRAW,0);
+  let last;coachTurns(h,0,x=>{last=x;},{size:7,score:[0,0,0,0],level:'greedy'});
+  assert.equal(last.verdict,'locked');assert.equal(last.best.mv.t,R);assert.equal(MID,NONE);
 });
-// The position that the coach's explanations were designed on: you are Black, with a poor hand, and open the district.
-function poorHand(){
-  const g=newGame(CFG,0);g.color=[0,1];g.board=[RR];g.phys=[RR];g.jk=[false];g.hands[0]=[R,R,B,R,RR,B];
-  const pool=fullDeck(CFG.K,CFG.J);for(const t of[RR,...g.hands[0]])pool.splice(pool.indexOf(t),1);
-  shuffle(pool);g.hands[1]=pool.splice(0,6);g.deck=pool;return g;
-}
+test('with seats tied and one to go, the coach elects an Independent who leans your way',()=>{
+  // You are Black, and can't win: Black has at most 4 first choices. A Black voter here would squeeze the center, for Black.
+  const g=newGame(CFG,0);g.color=[0,1];g.board=many([B,2],[RB,2],[R,3],[RR,1]);g.phys=g.board.slice();g.jk=g.board.map(()=>false);
+  g.hands=[[RB,R],[R,R]];g.ply=7;g.first=0;g.swaps=[0,0];g.camp=[0,0];
+  g.turn=turnAt(g,g.ply);if(g.turn!==0){g.first=1;g.turn=turnAt(g,g.ply);}
+  let a;coachTurns(g,0,x=>{a=x;},{size:7,score:[3,0,0,3],level:'mc'});
+  assert.equal(a.best.mv.t,RB);assert.deepEqual([a.best.q,a.best.m],[[0,100,0,0],100]);
+  assert.deepEqual([a.why.wins,a.why.loses],[2,2]);
+});
 const explained=(g,match)=>{const r=rateAll(g,0,Array.from({length:800},()=>imagine(g,0)),match);return{...r,why:explain(r.rows,r.best,r.plan,null)};};
-test('the coach explains giving up a district to keep Royalty out and save better cards',()=>{
-  const{best,why,plan}=explained(poorHand(),{target:3,score:[1,0,0],level:'greedy'});
-  assert.equal(best.mv.camp,true);assert.equal(why.kind,'trade');assert.equal(why.rival.mv.swap,true);
-  assert.ok(why.chance<25&&why.rebuildTop);
-  assert.ok(plan.worth[1]<plan.worth[2]&&why.parts.includes('royalty')&&best.p[1]<why.rival.p[1]);
-  const card=why.parts.find(x=>x.card!==undefined);
-  assert.equal(card.card,2);assert.ok(card.now<card.then); // fewer Reds left
-});
 test('every explanation is complete, and true of the numbers it is about',()=>{
   const kinds=new Set();
-  for(const level of['greedy','mc'])for(let d=0;d<12;d++){
-    let g=newGame(CFG,d%2);const match={target:3,score:[0,0,0].map(()=>Math.random()*3|0),level};
+  for(const level of['greedy','mc'])for(let d=0;d<20;d++){
+    let g=newGame(CFG,d%2);const score=[0,0,0,0];for(let n=Math.random()*7|0;n>0;n--)score[Math.random()*4|0]++;
+    if(decided(score,7))continue;
+    const match={size:7,score,level};
     while(!over(g)){
       if(g.turn===0){
         const{rows,best,why,plan}=explained(g,match),has=x=>why.parts.includes(x),r=why.rival;kinds.add(why.kind);
@@ -162,8 +192,11 @@ test('every explanation is complete, and true of the numbers it is about',()=>{
         if(why.kind==='trade')assert.ok(r.p[0]-best.p[0]>=3&&best.m>=r.m);
         if(why.kind==='wins')assert.ok(rows.every(x=>x===best||x.p[0]<=best.p[0]-3));
         if(has('win'))assert.ok(best.p[0]>r.p[0]);
-        if(has('royalty'))assert.ok(plan.worth[1]>plan.worth[2]?best.p[1]>r.p[1]&&best.p[2]<r.p[2]:best.p[1]<r.p[1]);
-        assert.deepEqual(why.ends,[match.score[0]===2,match.score[2]===2,match.score[1]===2]);
+        if(has('center'))assert.ok(best.p[1]>r.p[1]&&best.p[2]<r.p[2]);
+        if(has('lean'))assert.ok(best.q[1]/best.p[1]>r.q[1]/r.p[1]);
+        for(const x of rows)assert.ok(Math.abs(x.q.reduce((a,b)=>a+b)-100)<1e-6);
+        const after=o=>decided(score.map((x,i)=>x+(i===o)),7);
+        assert.equal(why.wins,[0,1,2,3].filter(o=>after(o)>0).length);assert.equal(why.loses,[0,1,2,3].filter(o=>after(o)<0).length);
         structuredClone({rows,best,why}); // it has to reach the page from the worker
       }
       const m=moves(g);apply(g,m[Math.random()*m.length|0]);

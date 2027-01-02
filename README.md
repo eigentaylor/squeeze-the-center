@@ -39,20 +39,22 @@ Choose **Play a friend online**, pick a color, and send the link. To try it alon
 | `js/game.js`, `css/game.css` | The game page |
 | `js/bar.js`, `css/bar.css` | The vote bar, which shows a district as one strip of votes |
 | `js/motion.js` | Shows each move with flying cards |
+| `css/fleur.woff2` | The ⚜ symbol, drawn for this game as a one-symbol font |
 | `bars.html` | The looks of the vote bar side by side, to try out |
 | `js/coach.js`, `js/coach-worker.js` | Run the coach in the background |
 | `js/online.js`, `js/connect.js` | Matches against a friend, and the connection between the browsers |
 | `js/vendor/` | PeerJS, unmodified, with its licenses. Loaded only for online play |
 | `tests/engine.test.js` | Engine tests |
+| `experiments/legislature.js` | Simulated matches, to check that the scoring is fair |
 | `serve.js` | The server for `npm start` |
 
 ## Main changes from *Squeezed!*
 
 - Players take turns placing voters face up, instead of choosing three in secret.
-- Aces are royals, and there are two jokers.
+- Aces vote for the Independent first, and there are two jokers.
 - Players can swap cards and campaign to change placed voters.
-- Royalty loses ties for the fewest votes.
-- The first side to win a set number of seats wins the match. If that is Royalty, both players lose.
+- The Independent loses ties for the fewest votes.
+- Districts fill a legislature of 7 seats, and the most seats wins. Each Independent leans to one color, and that breaks ties.
 
 [CHANGES.md](CHANGES.md) has the full comparison.
 

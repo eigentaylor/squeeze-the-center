@@ -5,7 +5,7 @@
 // Storage can be turned off. Without it, a reload ends the match.
 const keep=(where,key,value)=>{try{value===null?where.removeItem(key):where.setItem(key,JSON.stringify(value));}catch{/* Play on without it. */}};
 const recall=(where,key)=>{try{return JSON.parse(where.getItem(key));}catch{return null;}};
-const HOSTING='squeeze-host',VISITING='squeeze-visit',NAME='squeeze-name';
+const HOSTING='squeeze-host-2',VISITING='squeeze-visit',NAME='squeeze-name';
 
 // Which district this is, so that a late click never counts for the next one.
 const place=()=>`${matches}/${log[0]?.n}`;
@@ -14,7 +14,7 @@ const flip=pair=>[pair[1],pair[0]];
 // ---- The host ----
 function hostMatch(color){
   leave();dropMatch();
-  online={host:true,code:randomName(),seat:null,color,target:+$('target').value,coach:$('allow').value==='on',up:false,ready:[false,false]};
+  online={host:true,code:randomName(),seat:null,color,size:+$('size').value,coach:$('allow').value==='on',up:false,ready:[false,false]};
   save();hostRoom();
 }
 function hostRoom(){
@@ -27,7 +27,7 @@ function hostRoom(){
     up:mine(()=>{
       o.up=true;
       if(g){share(o.by);return render();}
-      target=o.target;level='mc';startMatch(o.color);
+      size=o.size;level='mc';startMatch(o.color);
     }),
     down:mine(()=>{o.up=false;render();}),
     trouble:mine(why=>{if(!g)$('meetstatus').textContent=trouble(why);}),
@@ -36,7 +36,7 @@ function hostRoom(){
 function hostHears(m){
   if(m.type==='bye')return friendLeft();
   if(m.at!==place())return;
-  if(m.type==='ready'){online.ready[AI]=true;save();return bothReady()||render();}
+  if(m.type==='ready'){online.ready[AI]=m.more===true?'more':'next';save();return bothReady()||render();}
   if(m.type!=='move')return;
   const mv=g.turn===AI&&!done&&!result&&m.ply===g.ply?checkMove(g,m.mv):null;
   // Anything that doesn't fit the match gets the latest state back.
@@ -47,8 +47,8 @@ function hostHears(m){
 function share(by=null,mv=null){
   if(!online?.host||online.left)return;
   online.by=by;save();
-  online.room.send({type:'state',g:viewFor(g,AI),score:[score[AI],score[YOU],score[ROYALTY]],target,matches,done,coach:online.coach,
-    result:result&&{...result,...result.quit!==undefined&&{quit:1-result.quit},...result.scorer<2&&{scorer:1-result.scorer}},
+  online.room.send({type:'state',g:viewFor(g,AI),seats:seats.map(x=>({...x,o:3-x.o})),size,more,matches,done,coach:online.coach,
+    result:result&&{...result,...result.quit!==undefined&&{quit:1-result.quit},...result.o!==undefined&&{o:3-result.o}},
     by:by==null?null:1-by,move:mv&&(by===AI?mv:openMove(mv)),ready:flip(online.ready),log:log.map(d=>({n:d.n,lines:d.lines.map(flip),end:flip(d.end)}))});
 }
 // What everyone can see of your move: not which card you swapped, or which ones you gave up.
@@ -56,8 +56,8 @@ const openMove=mv=>mv.rebuild?{rebuild:mv.rebuild.map((x,k)=>k)}:mv.swap?{swap:t
 // Remembers the match in this tab, so that a reload can carry on.
 function save(){
   if(!online?.host||online.left)return;
-  const{code,seat,color,target:seats,coach,ready,by}=online;
-  keep(sessionStorage,HOSTING,{online:{code,seat,color,target:seats,coach,ready,by},match:g&&{g,score,matches,done,result,log}});
+  const{code,seat,color,size,coach,ready,by}=online;
+  keep(sessionStorage,HOSTING,{online:{code,seat,color,size,coach,ready,by},match:g&&{g,seats,more,matches,done,result,log}});
 }
 
 // ---- The friend ----
@@ -84,12 +84,12 @@ let inbox=Promise.resolve();
 function friendHears(m){
   if(m.type==='bye')g?friendLeft():($('meetstatus').textContent='Your friend closed this match.');
   else if(m.type==='state')receive(m);
-  else if(m.type==='ready'&&g&&m.at===place()){online.ready[AI]=true;render();}
+  else if(m.type==='ready'&&g&&m.at===place()){online.ready[AI]=m.more===true?'more':'next';render();}
 }
 function receive(m){
   settle();
   const began=!g,here=g&&place(),wasDone=done,before=g?.board,had=g&&matches===m.matches?g.hands.map(h=>h.length):[0,0],picked=sent;
-  ({g,score,target,matches,done,result,log}=m);level='mc';
+  ({g,seats,size,more,matches,done,result,log}=m);level='mc';
   online.coach=m.coach;online.ready=m.ready;online.sent=false;
   clearTimeout(countTimer);stage=null;clearChoice();
   const same=here===place();
@@ -113,14 +113,16 @@ function ask(mv){
 
 // ---- Both ----
 // The next district starts once both players are ready, so that nobody misses the result.
-function setReady(){
-  online.ready[YOU]=true;online.room.send({type:'ready',at:place()});
+// choice is 'next', or 'more' to play the seats that are left once the match is decided. That takes both players.
+function setReady(choice){
+  online.ready[YOU]=choice;online.room.send({type:'ready',at:place(),more:choice==='more'});
   if(!online.host)return render();
   save();bothReady()||render();
 }
 function bothReady(){
   if(!done||!online.ready[YOU]||!online.ready[AI])return false;
-  champion()>=0?startMatch(online.color):nextDistrict();
+  if(!more&&finished()&&played()<size)more=online.ready.every(x=>x==='more');
+  finished()?startMatch(online.color):nextDistrict();
   return true;
 }
 function friendLeft(){
@@ -188,7 +190,7 @@ function begin(){
   if(host&&(!code||code===host.online.code)){
     online={host:true,up:false,...host.online};
     if(host.match){
-      ({g,score,matches,done,result,log}=host.match);target=online.target;level='mc';
+      ({g,seats,more,matches,done,result,log}=host.match);size=online.size;level='mc';
       if(done&&result.quit===undefined)stage=lastStage();
       showGame();result&&!done?finishCount():render();
     }

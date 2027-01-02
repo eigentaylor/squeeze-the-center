@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Squeeze the Center</title>
 <meta name="description" content="A two-player card game about the center squeeze in ranked-choice voting (instant runoff voting).">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ebe2f6'/%3E%3Cpath d='M5 24 4 10l7 5 5-9 5 9 7-5-1 14z' fill='%236a45a0'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f4f0e6'/%3E%3Ccircle cx='7' cy='21' r='4.5' fill='%23b3262b'/%3E%3Ccircle cx='16' cy='11' r='4.5' fill='%236a45a0'/%3E%3Ccircle cx='25' cy='21' r='4.5' fill='%231d2126'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/game.css">
 <link rel="stylesheet" href="css/bar.css">
 </head>
@@ -21,10 +21,10 @@
 
 <section id="start" aria-labelledby="starttitle">
   <h2 id="starttitle">Choose your color</h2>
-  <p>Win enough seats before <span id="rival">the AI</span> does. If Royalty gets there first, you both lose.</p>
+  <p>Every district elects one seat in the legislature. Win more seats than <span id="rival">the AI</span>.</p>
   <div id="colors"></div>
   <div class="settings">
-    <label>First to <select id="target"><option value="2">2 seats</option><option value="3" selected>3 seats</option><option value="4">4 seats</option><option value="5">5 seats</option></select></label>
+    <label>Legislature <select id="size"><option value="5">5 seats</option><option value="7" selected>7 seats</option><option value="9">9 seats</option></select></label>
     <label id="ai">Opponent <select id="level"><option value="greedy" selected>Simple AI</option><option value="mc">Strong AI</option></select></label>
     <label id="allowcoach" hidden>Coach <select id="allow"><option value="off" selected>Off for both players</option><option value="on">Allowed for both players</option></select></label>
     <button id="friend" class="main">Play a friend online</button>
@@ -44,7 +44,7 @@
 
 <div id="game" hidden>
 <p id="line" role="status" hidden></p>
-<div id="scores"></div>
+<section id="scores" aria-label="Legislature"></section>
 
 <div class="play">
 <div>
@@ -54,7 +54,8 @@
   <div id="board"></div>
   <p id="status" role="status"></p>
   <div id="result" hidden></div>
-  <div class="actions"><button id="skip" hidden>Skip the count</button><button id="next" class="main" hidden>Next district</button><button id="replay" hidden>Replay the count</button></div>
+  <div id="ending" aria-live="polite" hidden></div>
+  <div class="actions"><button id="skip" hidden>Skip the count</button><button id="next" class="main" hidden>Next district</button><button id="more" hidden></button><button id="replay" hidden>Replay the count</button></div>
   <div id="lessons" class="choices" hidden></div>
 </section>
 
@@ -84,34 +85,42 @@
 
 <details id="rules">
   <summary>Rules</summary>
-  <p>You play Black or Red. Win districts by ranked-choice voting (instant runoff voting), and reach 3 seats first. If <b>Royalty</b> gets there first, you both lose.</p>
+  <p>You play Black or Red. Win districts by ranked-choice voting (instant runoff voting), and win more seats in the legislature than your opponent. A third candidate, the <b>Independent</b>, can win seats too.</p>
   <h3>Voters</h3>
   <div id="key"></div>
-  <p>The large symbol is the voter's first choice, and the small one is its second. With a real deck, number cards 2–10 vote for their color and royals (A, J, Q, K) vote for Royalty. Aces are royals here, unlike in the original <i>Squeezed!</i></p>
+  <p>The large symbol is the voter's first choice, and the small one is its second. With a real deck, number cards 2–10 vote for their color and aces and face cards (A, J, Q, K) are the ⚜ voters: they vote for the Independent, and then for the color they lean to. In the original <i>Squeezed!</i>, aces vote for their color first.</p>
   <p>A <b>joker</b> becomes any of the four voters when you play it, and stays that way.</p>
   <h3>A district</h3>
   <p>You each hold 6 cards, and the district starts with 1 voter. The opener takes 1 turn, then you take 2 turns each. On your turn, do one of these:</p>
   <ul>
     <li><b>Place</b> a voter from your hand.</li>
     <li><b>Swap</b> (once per district): discard a card and draw one.</li>
-    <li><b>Campaign</b> (once per district): cover a placed voter with a card from your hand that is its neighbor on this line: <b>Red ↔ Royal Red ↔ Royal Black ↔ Black</b>. The old voter is discarded.</li>
+    <li><b>Campaign</b> (once per district): cover a placed voter with a card from your hand that is its neighbor on this line: <b>Red ↔ Center-Red ↔ Center-Black ↔ Black</b>. The old voter is discarded.</li>
     <li><b>Rebuild the party:</b> your opponent takes the seat and the district ends. Discard as many cards as you like.</li>
   </ul>
   <p>The election is held when the district has 9 voters.</p>
   <h3>Counting</h3>
   <ol>
     <li>A side with 5 or more first choices wins.</li>
-    <li>Otherwise, if Royalty has the fewest first choices (ties included), it is eliminated. Royals go to their color, and the color with more voters wins. This is a <b>center squeeze</b>.</li>
-    <li>Otherwise, the color with the fewest is eliminated, its voters go to Royalty, and Royalty wins.</li>
+    <li>Otherwise, if the Independent has the fewest first choices (ties included), they are eliminated. Their voters go to the color they lean to, and the color with more voters wins. This is a <b>center squeeze</b>.</li>
+    <li>Otherwise, the color with the fewest is eliminated, its voters go to the Independent, and the Independent wins.</li>
   </ol>
+  <p>A winning Independent <b>leans</b> to the color with more voters in that district, counting the voters who lean to it.</p>
+  <h3>The legislature</h3>
+  <ul>
+    <li>There are 7 seats, and you can choose 5 or 9 instead. <b>The most seats wins</b>, even without a majority.</li>
+    <li>If you and your opponent have the same number of seats, the Independents break the tie: <b>the color that more of them lean to wins</b>. There is always a winner.</li>
+    <li>The match is decided once the seats still to come can't change who wins. You can play them anyway for the final tally. Online, that takes both players.</li>
+  </ul>
   <h3>Voting theory</h3>
   <p>After a center squeeze, the game offers short demonstrations of what the count missed. You can see examples here.</p>
   <div id="examples" class="choices"></div>
   <h3>Between districts</h3>
-  <p>The winner gets 1 seat. Keep your hand and draw back to 6. You take turns opening, and swaps and campaigns reset.</p>
+  <p>Keep your hand and draw back to 6. You take turns opening, and swaps and campaigns reset.</p>
   <h3>Strategy</h3>
   <ul>
-    <li><b>Block when you can't win.</b> Add enough royals that Royalty doesn't have the fewest. But watch Royalty's seats.</li>
+    <li><b>Block when you can't win.</b> Add enough Independent voters that the Independent doesn't have the fewest. They win the seat instead of your opponent, but they'll lean your opponent's way if the match ends in a tie.</li>
+    <li><b>Don't only block.</b> Independents don't count as your seats, so you still have to win some.</li>
     <li><b>Plan ahead.</b> Spend weak cards and keep strong ones for later districts.</li>
     <li><b>Rebuild rarely.</b> It gives away a seat.</li>
   </ul>

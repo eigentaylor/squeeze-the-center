@@ -43,9 +43,9 @@ function draw(){
   $('add').querySelectorAll('button').forEach(b=>{b.disabled=voters.length>=N;});
   $('count').disabled=$('step').disabled=!voters.length;
   $('say').textContent=stage===null?`${voters.length} of ${N} voters.`:stage===FULL?'All voters are in.':
-    stage===FIRST?out===null?`${SIDES[w]} has a majority and wins.`:'Nobody has a majority.':
-    out<0?'Black and Red tie for fewest. Royalty beats either one.':
-    stage===OUT?`${SIDES[out]} has the fewest first choices and is eliminated.`:w<0?'A dead heat.':`${SIDES[w]} wins${out===2?' by center squeeze':''}.`;
+    stage===FIRST?out===null?`${Named[w]} has a majority and wins.`:'Nobody has a majority.':
+    out<0?'Black and Red tie for fewest. The Independent beats either one.':
+    stage===OUT?`${Named[out]} has the fewest first choices and is eliminated.`:w<0?'A dead heat.':`${Named[w]} wins${out===2?' by center squeeze':''}.`;
 }
 function change(edit){clearTimeout(timer);stage=null;edit();draw();}
 const last=()=>countNow(voters.map(v=>v.t)).out===null?FIRST:MOVED;

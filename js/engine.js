@@ -7,7 +7,8 @@ function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;
 // Type 4 is a joker: its owner picks a type 0..3 when playing it. jk[i] marks board voters that are jokers.
 function fullDeck(K,J){const d=[];for(let c=0;c<2;c++)for(let i=0;i<26;i++)d.push(2*c+(i<K?1:0));for(let i=0;i<(J||0);i++)d.push(4);return d;}
 // phys[i] is the real card under voter i; a free campaign changes the voter but not the card.
-// Ranked-choice voting (instant runoff voting). Winner: 0 Black, 1 Red, 2 Royalty.
+// Ranked-choice voting (instant runoff voting). Winner: 0 Black, 1 Red, 2 the Independent.
+// In the code, a royal is a voter who ranks the Independent first.
 function tally(cards,tie,deck,lateUsed){
   const f=[0,0,0];let b=0,r=0;
   for(const t of cards){f[roy(t)?2:col(t)]++;col(t)?r++:b++;}
@@ -25,9 +26,23 @@ function tally(cards,tie,deck,lateUsed){
   if(out===2)return{w:pick(0,b,1,r),f,out,fin:[b,r]};
   const o=1-out;return{w:pick(o,f[o],2,n-f[o]),f,out};
 }
-// Set by match play: what a Royalty seat is worth, and how much the AI values cards it keeps. V is its last estimate.
-let DRAW=0,LAM=0,V=0;
-const value=(w,c)=>w===2?DRAW:w===c?1:-1;
+// Set by match play. MID[c] is what an Independent seat is worth to color c, where winning the district is 1 and losing it
+// is -1: first if the Independent leans to c, then if it leans away. LAM is how much the AI values cards it keeps. V is its
+// last estimate.
+const NONE=[[0,0],[0,0]];
+let MID=NONE,LAM=0,V=0;
+// lead is how many more voters c has than the other color, counting royals. An Independent leans to the color with more.
+const value=(w,c,lead=0)=>w<2?(w===c?1:-1):lead>0?MID[c][0]:lead<0?MID[c][1]:(MID[c][0]+MID[c][1])/2;
+const lead=(cards,c)=>cards.reduce((n,t)=>n+(col(t)===c?1:-1),0);
+// How a full district ends for color c: 0 c wins, 1 an Independent who leans to c, 2 one who leans away, 3 the other color wins.
+function outcome(cards,tie,c,deck){const w=tally(cards,tie,deck).w;return w===c?0:w<2?3:lead(cards,c)>0?1:2;}
+// ---- The legislature ----
+// score is how many seats ended in each outcome, from one player's side. The most seats wins, and leans break a tie.
+// Returns 1 if that player has won whatever happens in the seats still to come, -1 if they have lost, or else 0.
+function decided(score,size){
+  const left=size-score.reduce((a,b)=>a+b),[mine,to,away,theirs]=score;
+  return(mine-theirs-left||to-away)>0?1:(mine+left-theirs||to-away)<0?-1:0;
+}
 // Shared cards are never jokers: nobody would choose what they are.
 function takeShared(deck,n){const out=[];for(let i=0;i<deck.length&&out.length<n;)deck[i]<4?out.push(...deck.splice(i,1)):i++;return out;}
 function setup(cfg,first,deck,color,hands,gone,out){
@@ -82,7 +97,7 @@ function apply(g,mv){
 function look(cards,c,tie){
   let own=0,oth=0,ro=0;
   for(const t of cards){col(t)===c?own++:oth++;if(roy(t))ro++;}
-  return value(tally(cards,tie).w,c)+.02*(own-oth);
+  return value(tally(cards,tie).w,c,own-oth)+.02*(own-oth);
 }
 function greedyMove(board,hand,c,tie,noise){
   const all=hand.flatMap(placements);
@@ -134,7 +149,7 @@ function chooseMove(g,level,samples){
     ms.forEach((mv,j)=>{
       const s=clone(world);apply(s,mv);
       while(!over(s)){const q=s.turn;apply(s,greedyMove(s.board,s.hands[q],s.color[q],tie,.15));}
-      sum[j]+=value(tally(s.board,tie,s.deck).w,c)+LAM*(kept(s.hands[p],c)-kept(s.hands[1-p],1-c));
+      sum[j]+=value(tally(s.board,tie,s.deck).w,c,lead(s.board,c))+LAM*(kept(s.hands[p],c)-kept(s.hands[1-p],1-c));
     });
   }
   V=Math.max(...sum)/samples;
@@ -145,16 +160,35 @@ function chooseMove(g,level,samples){
   ms.forEach((mv,j)=>{if(!mv.swap&&!mv.camp){if(sum[j]>sum[place])place=j;}else if(other<0||sum[j]>sum[other])other=j;});
   return ms[other>=0&&sum[other]-sum[place]>.05*samples?other:place];
 }
-// In a match the strong AI values the cards it keeps, fears Royalty more as it nears the target, and rebuilds when a
-// district looks lost. match is {target,score,competing}, with score by player and then Royalty.
+// What Independent seats are worth (see MID), from your chance of winning the match after each outcome.
+// Once nothing can change the match, a seat is still worth having for the final tally.
+function mids(worth){
+  const span=worth[0]-worth[3];
+  return span>0?[1,2].map(o=>2*(worth[o]-worth[3])/span-1):[.1,-.1];
+}
+// Sets MID for color c and a rival who wants the opposite.
+function aim(c,[to,away]){MID=[];MID[c]=[to,away];MID[1-c]=[-away,-to];}
+// In a match the strong AI plans for the seats still to come, values the cards it keeps, and rebuilds when a district looks
+// lost. match is {size,score}, with score as outcomes for player 0, or for the Lab's other rules {target,score,competing}:
+// first to target seats, with score by player and then the Independent. mid replaces what it thinks Independents are worth.
 // Returns a move, or {rebuild:[hand positions to discard]}.
 function matchMove(g,level,samples,match){
   const p=g.turn,c=g.color[p],T=match.target,h=g.hands[p];
-  if(T){LAM=.05;DRAW=match.competing?-(((match.score[2]+1)/T)**2):0;}
+  let fatal=true; // whether giving up this seat loses the match, or there is no match
+  if(match.size){
+    const score=p?match.score.slice().reverse():match.score,after=planMatch({size:match.size,score,level:'mc'},g.first!==p);
+    const worth=[0,1,2,3].map(o=>after(o));
+    if(level==='mc')aim(c,match.mid||mids(worth));
+    if(score.reduce((a,b)=>a+b)+1<match.size)LAM=.05;
+    fatal=worth[3]===0;
+  }else if(T){
+    const d=match.competing?-(((match.score[2]+1)/T)**2):0;
+    LAM=.05;MID=[[d,d],[d,d]];fatal=match.score[1-p]+1>=T;
+  }
   V=0;
-  const mv=chooseMove(g,level,samples);LAM=DRAW=0;
+  const mv=chooseMove(g,level,samples);LAM=0;MID=NONE;
   const strong=t=>t===4||t===2*c;
-  if(T&&level==='mc'&&g.cfg.mode==='turns'&&V<-.7&&h.filter(strong).length<=2&&match.score[1-p]+1<T)
+  if(!fatal&&level==='mc'&&g.cfg.mode==='turns'&&V<-.7&&h.filter(strong).length<=2)
     return{rebuild:h.map((t,i)=>i).filter(i=>!strong(h[i]))};
   return mv;
 }
@@ -205,7 +239,7 @@ function simulate(cfg,levels,first,samples){
 function addResult(s,r){s.n++;s.swaps+=r.swaps;s.camps+=r.camps;if(r.forced)s.forced++;if(r.squeeze)s.sq++;if(r.who===2)s.roy++;else{r.who?s.b++:s.a++;r.who===r.first?s.m1++:s.m2++;}}
 const blank=()=>({n:0,a:0,b:0,roy:0,sq:0,m1:0,m2:0,swaps:0,camps:0,forced:0});
 // ---- Coach: exact searches over card types, plus estimates ----
-// Every winner the tie rules allow, as a bitmask (1 Black, 2 Red, 4 Royalty).
+// Every winner the tie rules allow, as a bitmask (1 Black, 2 Red, 4 the Independent).
 function winners(cards,tie,late){
   const f=[0,0,0];let b=0,r=0;
   for(const t of cards){f[roy(t)?2:col(t)]++;col(t)?r++:b++;}
@@ -296,7 +330,7 @@ function solve(g,me,good,opp){
 }
 // The count as it would go if the election were held with these voters, for any number of voters and with no random ties.
 // w is the winner, or -1 for a dead heat. out is who is eliminated: null for a majority, -1 if the colors tie for fewest
-// (Royalty then wins whichever goes out).
+// (the Independent then wins whichever goes out).
 function countNow(cards){
   const f=[0,0,0];for(const t of cards)f[roy(t)?2:col(t)]++;
   const w=[1,2,4].indexOf(winners(cards,'royal'));
@@ -308,7 +342,7 @@ function nextOut(f){
   return last.includes(2)?2:last.length>1?-1:last[0];
 }
 // What a center squeeze can teach, or null if this full district wasn't one. w won and l is the other color.
-// swing: how many of l's voters had to rank Royalty first for it to win, instead of l's rival.
+// swing: how many of l's voters had to rank the Independent first for it to win, instead of l's rival.
 // backfire: whether w would have lost if one of l's voters had ranked w first. Only a 3-3-3 tie does this.
 function squeezeLessons(cards){
   const{w,out}=tally(cards,'royal');
@@ -337,51 +371,52 @@ function handsFrom(pool,size,t=0){
   return out;
 }
 // ---- Planning for the whole match ----
-// A match is {target, score:[you, them, Royalty], level} from the coached player's side. Outcomes are 0 you win, 1 Royalty, 2 they win.
-// ODDS estimates a district before it starts, as log-odds against Royalty winning it: one row for you, one for them.
-// The columns are a constant, whether you open, how close Royalty is, then the cards each side kept (own color, royals,
-// other color, jokers), yours first. USUAL is what each side keeps on average. Both come from about 13,000 simulated
-// districts under the standard rules, with the strong AI in your seat, against each AI level (logistic regression).
+// A match is {size, score, level} from the coached player's side: how many seats there are, how many ended in each outcome,
+// and the AI to plan against. See outcome() for the outcomes.
+// ODDS estimates a district before it starts, as log-odds against outcome 3: one row for each of the others.
+// The columns are a constant, whether you open, then the cards each side kept (own color, royals, other color, jokers),
+// yours first. USUAL is what each side keeps on average. Both are fitted by experiments/legislature.js to matches with the
+// strong AI in your seat, against each AI level (logistic regression).
 const ODDS={
-  greedy:[[.37,-.13,1.03,.38,-.33,-.11,.29,-.07,-.4,.48,-.36],[-1.78,-.25,2.11,.2,-.56,.24,-.43,.51,-.5,-.12,.22]],
-  mc:[[-.06,-.08,1.76,.43,-.41,-.2,.5,.14,-.49,.29,-.27],[-.19,0,1.69,.13,-.33,.22,-.26,.53,-.47,-.17,.47]]};
-const USUAL={greedy:[.61,.57,.81,.05,.02,.38,.9,.01],mc:[.35,.39,.54,.02,.34,.41,.53,.02]};
-const fear=(royalty,target)=>((royalty+1)/target)**2;
+  greedy:[[1.43,-.02,.26,.13,-.48,.68,-.43,.55,.65,.16],[.49,-.06,.09,.51,-.31,.78,-.77,.91,.48,.24],[-.06,.13,.03,.92,-.11,.65,-.32,.38,.1,.56]],
+  mc:[[-.02,.06,.35,-.21,-.57,.68,-.36,.2,.56,-.69],[-.77,.07,.1,.11,-.5,.53,-.72,.69,.33,-.43],[-.72,-.02,-.36,.49,-.24,.25,-.26,.31,.06,-.15]]};
+const USUAL={greedy:[.64,.54,.73,.04,.04,.35,1.06,.01],mc:[.55,.38,.53,.03,.55,.38,.53,.03]};
 const kinds=(h,c)=>{const k=[0,0,0,0];for(const t of h)k[t===4?3:roy(t)?1:col(t)===c?0:2]++;return k;};
-function districtOdds(level,opens,danger,keeps){
-  const x=[1,opens?1:0,danger,...keeps],[a,b]=ODDS[level].map(row=>Math.exp(row.reduce((n,w,i)=>n+w*x[i],0)));
-  return[a/(a+b+1),1/(a+b+1),b/(a+b+1)];
+function districtOdds(level,opens,keeps){
+  const x=[1,opens?1:0,...keeps],e=[...ODDS[level].map(row=>Math.exp(row.reduce((n,w,i)=>n+w*x[i],0))),1],all=e.reduce((a,b)=>a+b);
+  return e.map(n=>n/all);
 }
 // Returns after(outcome,keeps): your chance of winning the match once this district ends that way. opens says whether you
 // open the next district. Later districts assume the usual cards, and that nobody rebuilds.
-function planMatch({target,score,level},opens){
-  const memo=new Map(),add=(s,o)=>s.map((x,i)=>x+(i===[0,2,1][o]?1:0));
-  const ended=s=>s[0]>=target?1:s[1]>=target||s[2]>=target?0:null;
-  const ahead=(s,open)=>[0,1,2].map(o=>chance(add(s,o),!open));
-  const mix=(p,v)=>p[0]*v[0]+p[1]*v[1]+p[2]*v[2];
+function planMatch({size,score,level},opens){
+  const memo=new Map(),usual=[false,true].map(open=>districtOdds(level,open,USUAL[level]));
+  const add=(s,o)=>s.map((x,i)=>x+(i===o?1:0)),mix=(p,v)=>p.reduce((n,x,o)=>n+x*v[o],0);
+  const ended=s=>{const d=decided(s,size);return d?(d+1)/2:null;};
+  const ahead=(s,open)=>[0,1,2,3].map(o=>chance(add(s,o),!open));
   function chance(s,open){
     const e=ended(s);if(e!==null)return e;
     const key=s+'|'+open;
-    if(!memo.has(key))memo.set(key,mix(districtOdds(level,open,fear(s[2],target),USUAL[level]),ahead(s,open)));
+    if(!memo.has(key))memo.set(key,mix(usual[+open],ahead(s,open)));
     return memo.get(key);
   }
-  const next=[0,1,2].map(o=>{const s=add(score,o),e=ended(s);return{s,e,v:e===null?ahead(s,opens):null};});
-  return(o,keeps=USUAL[level])=>{const{s,e,v}=next[o];return e??mix(districtOdds(level,opens,fear(s[2],target),keeps),v);};
+  const next=[0,1,2,3].map(o=>{const s=add(score,o),e=ended(s);return{e,v:e===null?ahead(s,opens):null};});
+  return(o,keeps=USUAL[level])=>{const{e,v}=next[o];return e??mix(districtOdds(level,opens,keeps),v);};
 }
-// Plays a move out in each imagined world. p is the chance that you, Royalty or they win the district, and m is the value:
-// your chance of winning the match, or with no match, a Royalty seat counts as half a win. All are percentages.
+// Plays a move out in each imagined world. q is the chance of each outcome, p the chance that you, an Independent or they win
+// the district, and m the value: your chance of winning the match, or with no match, an Independent counts as half a win. All
+// are percentages.
 // left is what each side has left in hand on average, as kinds() counts it, yours first.
 function rateMove(g,me,mv,worlds,plan){
-  const c=g.color[me],tie=g.cfg.tie,o=[0,0,0],left=Array(8).fill(0);let m=0;
+  const c=g.color[me],tie=g.cfg.tie,q=[0,0,0,0],left=Array(8).fill(0);let m=0;
   for(const world of worlds){
     const s=clone(world);apply(s,mv);
-    while(!over(s)){const q=s.turn;DRAW=q===me?plan.draw:plan.theirDraw;apply(s,greedyMove(s.board,s.hands[q],s.color[q],tie,.15));}
-    DRAW=0;
-    const w=tally(s.board,tie,s.deck).w,k=w===2?1:w===c?0:2;
+    while(!over(s))apply(s,greedyMove(s.board,s.hands[s.turn],s.color[s.turn],tie,.15));
+    const k=outcome(s.board,tie,c,s.deck);
     const keeps=[...kinds(s.hands[me],c),...kinds(s.hands[1-me],1-c)];
-    o[k]++;m+=plan.after(k,keeps);keeps.forEach((x,i)=>{left[i]+=x/worlds.length;});
+    q[k]++;m+=plan.after(k,keeps);keeps.forEach((x,i)=>{left[i]+=x/worlds.length;});
   }
-  return{mv,p:o.map(x=>100*x/worlds.length),m:100*m/worlds.length,left};
+  const pc=q.map(x=>100*x/worlds.length);
+  return{mv,q:pc,p:[pc[0],pc[1]+pc[2],pc[3]],m:100*m/worlds.length,left};
 }
 // The best way to rebuild: give up this seat, and keep only some cards.
 function rateRebuild(g,me,worlds,plan){
@@ -390,22 +425,20 @@ function rateRebuild(g,me,worlds,plan){
   for(let mask=0;mask<1<<h.length;mask++){
     const mine=kinds(h.filter((t,i)=>!(mask>>i&1)),c);
     if(seen.has(''+mine))continue;seen.add(''+mine);
-    const m=100*some.reduce((a,k)=>a+plan.after(2,[...mine,...k]),0)/some.length;
-    if(!best||m>best.m)best={mv:{rebuild:h.map((t,i)=>i).filter(i=>mask>>i&1)},p:[0,0,100],m};
+    const m=100*some.reduce((a,k)=>a+plan.after(3,[...mine,...k]),0)/some.length;
+    if(!best||m>best.m)best={mv:{rebuild:h.map((t,i)=>i).filter(i=>mask>>i&1)},q:[0,0,0,100],p:[0,0,100],m};
   }
   return best;
 }
 // How far ahead anything but placing must be for the coach to pick it, in points.
-const tooClose=plan=>2.5*(plan.worth[0]-plan.worth[2]);
+const tooClose=plan=>2.5*(plan.worth[0]-plan.worth[3]);
 const isPlace=r=>!r.mv.swap&&!r.mv.camp&&!r.mv.rebuild;
 function rateAll(g,me,worlds,match){
-  let plan={after:o=>1-o/2,draw:0,theirDraw:0,worth:[1,.5,0]};
-  if(match){
-    const after=planMatch(match,g.first!==me),worth=[0,1,2].map(o=>after(o));
-    // What a Royalty seat is worth to you, on the scale where winning the district is 1 and losing it is -1.
-    plan={after,worth,draw:Math.max(-2,2*(worth[1]-worth[2])/Math.max(1e-6,worth[0]-worth[2])-1),theirDraw:-fear(match.score[2],match.target)};
-  }
+  const after=match?planMatch(match,g.first!==me):o=>[1,.5,.5,0][o],worth=[0,1,2,3].map(o=>after(o)),plan={after,worth},c=g.color[me];
+  aim(c,mids(worth));
+  if(match?.level==='greedy')MID[1-c]=[0,0]; // the simple AI only wants to win
   const rows=moves(g).map(mv=>rateMove(g,me,mv,worlds,plan));
+  MID=NONE;
   if(match)rows.push(rateRebuild(g,me,worlds,plan));
   rows.sort((a,b)=>b.m-a.m);
   // Anything but placing must be clearly better, because swaps and campaigns are worth saving and estimates are rough.
@@ -418,18 +451,21 @@ function rateAll(g,me,worlds,match){
 // Why the coach picks `best`, for the page to put into words. Only for a match. rule is 'locked' or 'guard' if best was
 // picked because it guarantees something, or else null.
 // A move's value comes from who wins this district and from the cards it leaves for later ones, so the gap between two
-// moves splits into three parts: you win more often, Royalty and they trade places, and the cards.
+// moves splits into four parts: you win more often, Independents win seats they would have won, those Independents lean your
+// way more often, and the cards.
 // kind: 'locked', 'guard', 'rebuild', 'only' (no other move), 'flat' (no move matters much), 'save' (rival is about as good,
 //   but uses your swap or campaign), 'wins' (wins this district most often), 'trade' (rival wins it more often, but best is
 //   better overall), 'edge' (they win it equally often, but best is better overall) or 'even' (no clear reason).
-// parts: for 'trade' and 'edge', the main reasons best beats rival: 'win', 'royalty', or {card,now,then}, where card is an
-//   index into left. chance is the most any move wins this district. close is a move that is about as good, or null.
-// worth is your chance in the match after each outcome. ends says which outcomes finish the match.
+// parts: for 'trade' and 'edge', the main reasons best beats rival: 'win', 'center', 'lean', or {card,now,then}, where card
+//   is an index into left. chance is the most any move wins this district. close is a move that is about as good, or null.
+// worth is your chance in the match after each outcome, and middle the same for an Independent as best would elect them.
+// wins and loses say how many outcomes settle the match, counted from the best one and from the worst one.
 function explain(rows,best,plan,rule){
   const{worth,after}=plan,legal=rows.filter(r=>!r.mv.rebuild),others=legal.filter(r=>r!==best),[top]=legal;
   const winner=others.reduce((x,r)=>!x||r.p[0]>x.p[0]?r:x,null);
+  const middle=r=>r.p[1]?(r.q[1]*worth[1]+r.q[2]*worth[2])/r.p[1]:(worth[1]+worth[2])/2;
   const why={kind:rule,rival:null,parts:[],close:null,chance:Math.max(...legal.map(r=>r.p[0])),worth,
-    ends:[worth[0]===1,worth[1]===0,worth[2]===0],rebuildTop:!rule&&!!rows[0].mv.rebuild&&rows[0]!==best};
+    middle:middle(best),wins:worth.filter(x=>x===1).length,loses:worth.filter(x=>x===0).length,rebuildTop:!rule&&!!rows[0].mv.rebuild&&rows[0]!==best};
   const is=(kind,rival=null)=>Object.assign(why,{kind,rival});
   if(rule)return why;
   if(best.mv.rebuild)return is('rebuild',top);
@@ -441,14 +477,16 @@ function explain(rows,best,plan,rule){
   if(best.m-others[0].m<tiny)why.close=others[0];
   if(best.p[0]-winner.p[0]>=3)return is('wins');
   const trade=winner.p[0]-best.p[0]>=3,rival=trade?winner:others[0];
-  const gain=[0,1].map(o=>(best.p[o]-rival.p[o])*(worth[o]-worth[2])),cards=best.m-rival.m-gain[0]-gain[1];
+  const d=best.p.map((x,o)=>x-rival.p[o]),win=d[0]*(worth[0]-worth[3]),center=d[1]*(middle(rival)-worth[3]);
+  const lean=best.p[1]*(middle(best)-middle(rival)),cards=best.m-rival.m-win-center-lean;
   // The card that matters most: put the rival's number of them back, and see how much that costs.
   const lost=best.left.map((x,i)=>{const back=best.left.slice();back[i]=rival.left[i];
-    return best.p.reduce((n,p,o)=>n+p*(after(o,best.left)-after(o,back)),0);});
+    return best.q.reduce((n,p,o)=>n+p*(after(o,best.left)-after(o,back)),0);});
   const card=lost.indexOf(Math.max(...lost));
-  // 'royalty' must also be true as the page says it: Royalty wins less often, or it wins more often and they win less often.
-  const d=best.p.map((x,o)=>x-rival.p[o]),shown={win:d[0]>=2,royalty:d[1]<=-2||d[1]>=2&&d[2]<=-2};
-  const parts=[['win',gain[0]],['royalty',gain[1]],[{card,now:best.left[card],then:rival.left[card]},cards]]
+  // Each reason must also be true as the page says it: Independents win more often and they win less often, or a bigger share
+  // of the Independents leans your way.
+  const share=r=>r.p[1]?r.q[1]/r.p[1]:null,shown={win:d[0]>=2,center:d[1]>=2&&d[2]<=-2,lean:share(rival)!==null&&share(best)-share(rival)>=.05};
+  const parts=[['win',win],['center',center],['lean',lean],[{card,now:best.left[card],then:rival.left[card]},cards]]
     .filter(([x,n])=>n>=.3&&shown[x]!==false).sort((a,b)=>b[1]-a[1]);
   why.parts=parts.filter(x=>x[1]>=parts[0][1]/2).slice(0,2).map(x=>x[0]);
   return is(!why.parts.length?'even':trade?'trade':'edge',rival);
@@ -467,8 +505,8 @@ function coachTurns(g,me,send,match){
   const guard=solve(g,me,safe,null);
   let guardRow=null;
   if(guard.now()){guardRow=legal.find(r=>guard.after(r.mv));}
-  // If you can't win, stop them from scoring, unless a Royalty seat is no better for you or rebuilding is.
-  const block=!possible&&guardRow&&worth[1]>worth[2]&&!(best.mv.rebuild&&best.m>guardRow.m);
+  // If you can't win, stop them from scoring, unless an Independent is no better for you or rebuilding is.
+  const block=!possible&&guardRow&&worth[2]>worth[3]&&!(best.mv.rebuild&&best.m>guardRow.m);
   tell(block?guardRow:best,possible?'uncertain':'doomed',block?'guard':null,{guard:!!guardRow});
 }
 function coachSimul(g,me,send){

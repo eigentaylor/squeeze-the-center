@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later. Shared by the game (index.html) and the try-out page (bars.html).
 'use strict';
 // Names and symbols for the voters, which the game page uses too.
-const SIDES=['Black','Red','Royalty'],SIGN=['♠\uFE0E','♥\uFE0E','♛\uFE0E'];
-const KINDS=['Black','Royal Black','Red','Royal Red','Joker'];
-// Left to right on the table: Red, Royal Red, Royal Black, Black.
+const SIDES=['Black','Red','Independent'],SIGN=['♠\uFE0E','♥\uFE0E','⚜\uFE0E'];
+// The same, to start a sentence or to go inside one.
+const Named=['Black','Red','The Independent'],named=['Black','Red','the Independent'];
+// Independent voters rank the Independent first, and then the color they lean to.
+const KINDS=['Black','Center-Black','Red','Center-Red','Joker'];
+// Left to right on the table: Red, Center-Red, Center-Black, Black.
 const LINE=[2,3,1,0];
 const first=t=>roy(t)?2:col(t),second=t=>roy(t)?col(t):2;
 // Steps of the animated count. FULL: all voters are in. FIRST: first choices are compared. OUT: one side is eliminated.
@@ -18,7 +21,7 @@ function card(t,click){
   else{
     const then=el('span','second','→ ');then.append(sign(second(t)));
     e.append(sign(first(t),'first'),then,el('span','name',KINDS[t]));
-    e.setAttribute('aria-label',`${KINDS[t]}: votes ${SIDES[first(t)]}, then ${SIDES[second(t)]}`);
+    e.setAttribute('aria-label',`${KINDS[t]}: votes ${named[first(t)]}, then ${named[second(t)]}`);
   }
   if(click)e.onclick=click;else e.setAttribute('role','img');
   return e;

@@ -1,4 +1,6 @@
 /* Squeeze the Center. Copyright (C) 2026 eigentaylor. SPDX-License-Identifier: AGPL-3.0-or-later. */
+/* Our own solid fleur-de-lis, to match the hearts and spades. System fonts only have outlines, or an emoji. */
+@font-face { font-family: Fleur; src: url(fleur.woff2) format('woff2'); unicode-range: U+269C; }
 :root {
   color-scheme: dark;
   --page: #101214; --panel: #171a1d; --line: #2c3238; --text: #d5d9dc; --dim: #98a1a8;
@@ -8,7 +10,7 @@
 [hidden] { display: none !important; }
 html { scrollbar-gutter: stable; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 Fleur, system-ui, sans-serif; }
 main { max-width: 80rem; margin: 0 auto; padding: 1rem; }
 header, .bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; }
 h1 { margin: 0; font-size: 1.5rem; }
@@ -60,14 +62,33 @@ button.main { border-color: var(--gold); background: var(--gold); color: #1a1508
 #meetnote { max-width: 46rem; margin-top: 1rem; }
 #line { margin: .8rem 0; padding: .5rem .8rem; border-left: 4px solid #c96a6a; background: #2c1d1e; }
 
-/* Seats won, one pip per seat needed. */
-#scores { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin: .8rem 0; }
-.plate { padding: .4rem .7rem; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); }
-.plate.scored { border-color: var(--gold); }
-.plate b { display: block; }
-.pips { display: flex; gap: .35rem; padding: .25rem 0; }
-.pips i { width: .9rem; height: .9rem; border: 2px solid var(--gold); border-radius: 50%; }
-.pips .won { background: var(--gold); }
+/* The legislature, between the two sides. Red is on the left, as on the table. */
+#scores { display: grid; grid-template-columns: 1fr minmax(0, 19rem) 1fr; align-items: center; gap: .6rem; margin: .8rem 0; padding: .6rem; }
+.plate { display: grid; justify-items: center; align-content: center; max-width: 11rem; padding: .5rem .7rem; border: 3px solid #6d747b; border-radius: 14px; background: var(--black); color: #fff; line-height: 1.2; }
+.plate.side1 { justify-self: end; width: 100%; border-color: #d64545; background: #8f1d21; }
+.plate.side0 { width: 100%; }
+.plate.champ { outline: 3px solid var(--gold); outline-offset: 2px; }
+.plate .seats { font-size: 2.8rem; font-weight: 700; line-height: 1.1; }
+.house { text-align: center; }
+.house p { margin: 0; color: var(--dim); font-size: .9rem; }
+.house .decided { color: var(--gold); font-weight: 600; }
+.chamber { display: block; width: 100%; max-width: 19rem; margin: 0 auto; }
+.chamber text { font-size: 19px; }
+.chamber .middle { stroke: var(--gold); stroke-width: 2; stroke-dasharray: 5 4; }
+.seat circle, circle.seat { stroke-width: 3; }
+.seat.empty { fill: #d9d3c4; stroke: #8b8678; opacity: .3; }
+.seat.won1 circle { fill: var(--red); stroke: #e07a7d; } .seat.won0 circle { fill: #0b0d0f; stroke: #a9b1b7; }
+.seat.won1 text, .seat.won0 text, .seat.lean1 text, .seat.lean0 text { fill: #fff; }
+/* An Independent is purple, with a ring in the color they lean to. */
+.seat.lean1 circle, .seat.lean0 circle { fill: #7a55b3; stroke-width: 5; }
+.seat.lean1 circle { stroke: var(--red); } .seat.lean0 circle { stroke: #0b0d0f; }
+.seat.lean0 circle { filter: drop-shadow(0 0 1px #a9b1b7); }
+.seat.newest circle { filter: drop-shadow(0 0 5px var(--gold)); }
+#ending { margin: .8rem 0; padding: .8rem 1rem; border: 2px solid var(--gold); border-radius: 10px; text-align: center; }
+#ending h2 { font-size: 1.5rem; }
+#ending p { max-width: 42rem; margin: .5rem auto; }
+#ending .hint { color: var(--dim); font-size: .9rem; }
+#ending .chamber { max-width: 14rem; }
 
 /* A voter: a large first choice over a small second choice. */
 #board, #hand, #key { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0; }
@@ -95,7 +116,7 @@ button.card:disabled { opacity: .4; }
 /* The count: one square per vote, with a line where a majority starts. */
 #tally { display: grid; gap: 1rem; margin-top: .6rem; }
 .count h3, .preview h3 { margin: 0 0 .3rem; font-size: .9rem; color: var(--dim); }
-.votes { display: grid; grid-template-columns: 4.2rem 1.2rem 1fr; align-items: center; gap: .4rem; margin-bottom: 3px; font-size: .9rem; }
+.votes { display: grid; grid-template-columns: 5.4rem 1.2rem 1fr; align-items: center; gap: .4rem; margin-bottom: 3px; font-size: .9rem; }
 .track { display: grid; grid-template-columns: repeat(9, minmax(0, 1.7rem)); gap: 2px; }
 .track > span { display: grid; place-items: center; height: 1.6rem; border-radius: 4px; background: #20252a; font-size: 1rem; }
 .track .v0, .track .v2 { background: var(--paper); }
@@ -112,7 +133,7 @@ button.card:disabled { opacity: .4; }
 
 /* The animated count: a lane of cards for each side. */
 .lanes { display: grid; gap: .5rem; width: 100%; }
-.lane { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr); align-items: center; gap: .6rem; }
+.lane { display: grid; grid-template-columns: 6.3rem minmax(0, 1fr); align-items: center; gap: .6rem; }
 .lane .who { display: flex; flex-direction: column; line-height: 1.3; }
 .lane .who span { font-size: .9rem; color: var(--dim); }
 .lane .track { grid-template-columns: repeat(9, minmax(0, 3.8rem)); gap: 5px; }
@@ -171,7 +192,10 @@ tr.best { font-weight: 700; }
   .card .name { font-size: .58rem; }
   #hand, #key { gap: .35rem; }
   #board { gap: .4rem; } .group { gap: .4rem; }
-  .plate { padding: .3rem .5rem; font-size: .9rem; }
+  #scores { grid-template-columns: 1fr minmax(0, 11.5rem) 1fr; gap: .3rem; padding: .4rem; }
+  .plate { padding: .3rem .2rem; border-width: 2px; font-size: .85rem; }
+  .plate .seats { font-size: 2rem; }
+  .house p { font-size: .8rem; }
   .lane { grid-template-columns: 1fr; gap: .2rem; }
   .lane .who { flex-direction: row; gap: .5rem; align-items: baseline; }
   .lane .track { gap: 3px; }
