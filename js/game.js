@@ -15,6 +15,8 @@ let size = 7, seats = [], more = false;
 const tallySeats = list => [0, 1, 2, 3].map(o => list.filter(x => x.o === o).length), score = () => tallySeats(seats);
 // An online match, or null: see js/online.js. The friend takes the AI's place as player 1.
 let online = null;
+// The tutorial, or null: see js/tutorial.js.
+let tour = null;
 const THEM = { ai: { The: 'The AI', the: 'the AI', short: 'AI' }, friend: { The: 'Your friend', the: 'your friend', short: 'Friend' } };
 const foe = () => online ? THEM.friend : THEM.ai;
 // What you are in the middle of: a selected hand position, an action ('place', 'swap', 'camp' or 'rebuild') that needs
@@ -34,6 +36,8 @@ function button(text, run, cls) { const e = el('button', cls, text); e.onclick =
 function showStart() {
   showScreen('start');
   $('back').hidden = !g || finished();
+  // The tutorial would take the place of an online match.
+  $('learnrow').hidden = !!online;
 }
 function showGame() { showScreen('game'); scrollTo({ top: 0 }); }
 function showScreen(name) { for (const id of ['start', 'meet', 'game']) $(id).hidden = id !== name; $('new').hidden = name !== 'game'; }
@@ -44,6 +48,7 @@ function newMatch(color = null) {
   startMatch(color);
 }
 function startMatch(color) {
+  if (tour) dropTour();
   seats = []; more = false; matches++; log = [];
   g = newGame(RULES, matches % 2);
   if (color !== null) g.color = [color, 1 - color];
@@ -53,6 +58,7 @@ const played = () => seats.length;
 function nextDistrict() { const had = g.hands.map(h => h.length); g = nextGame(g, (played() + matches) % 2); startDistrict(had); }
 // Forgets the match on the table, and stops everything that is working on it.
 function dropMatch() {
+  if (tour) dropTour();
   hold(false); settle();
   clearTimeout(countTimer); stopCoach?.(); stopCoach = null; coachKey = '';
   g = null; log = []; stage = null;
@@ -84,11 +90,13 @@ function mark(before) { g.board.forEach((t, i) => { if (t !== before[i]) changed
 function lineUp() { g.line = arrange(g.board, g.line); }
 // Applies a move, records it, and marks the voters the other player changed since your last turn.
 function act(mv) {
+  if (tour && !tourAllows(mv)) return;
   if (mv.camp && mv.at == null) mv = { ...mv, at: edgeVoter(g.board, g.line, mv) };
   if (online && !online.host) return ask(mv);
   settle();
   const q = g.turn, before = g.board.slice(), picked = chosen;
   apply(g, mv); lineUp();
+  if (tour && q === YOU && tour.at === KEY) tour.after = g.board.slice();
   note(v => mv.swap ? `${who(q, v)} swapped a card.` :
     mv.camp ? `${who(q, v)} campaigned: a ${nameOf(mv.t)} voter became ${nameOf(mv.to)}${mv.use === 4 ? ', using a joker' : ''}.` :
       `${who(q, v)} placed ${mv.t === 4 ? `a joker as ${nameOf(mv.as)}` : `a ${nameOf(mv.t)} voter`}.`);
@@ -98,7 +106,7 @@ function act(mv) {
   if (over(g)) {
     result = tally(g.board, RULES.tie, g.deck); share(q, mv);
     // People who ask for less motion go straight to the result.
-    if (lessMotion()) return finishCount();
+    if (lessMotion() && !tour) return finishCount();
     return showThenCount(mv, q, picked);
   }
   share(q, mv); show(mv, q, picked); step();
@@ -114,6 +122,8 @@ function showThenCount(mv, q, picked) {
 function showStage(s) {
   clearTimeout(countTimer);
   slide($('board'), () => { stage = s; render(); }, s === MOVED ? 150 : 0);
+  // In the tutorial, you go through the count one click at a time.
+  if (tour && counting()) return;
   countTimer = setTimeout(() => counting() ? showStage(stage + 1) : finishCount(), PAUSE[s]);
 }
 // Jumps to the end of the count. The first time, this is also when the seat is won.
@@ -158,6 +168,7 @@ function rebuild(q, cards) {
     share(q, { rebuild: cards }); show({ rebuild: cards }, q);
 }
 function step() {
+  if (tour) return tourStep();
   if (online || done || result || g.turn !== AI) return;
   const game = g;
     shown.then(() => setTimeout(() => {
@@ -169,7 +180,7 @@ function step() {
 
 // ---- Drawing ----
 function render() {
-  const yours = !done && !result && g.turn === YOU && (!online || online.up && !online.sent), champ = champion();
+  const yours = !done && !result && g.turn === YOU && (!online || online.up && !online.sent) && (!tour || tourOpen()), champ = champion();
   const legal = yours ? moves(g) : [];
   renderSeats(champ);
   $('district').textContent = `District ${done ? played() : played() + 1}`;
@@ -195,6 +206,7 @@ function render() {
   renderLine();
   renderLog();
   coach(yours);
+  if (tour) renderTour();
 }
 // A list of seats in the form that js/legislature.js takes.
 const kindsOf = list => list.map(({ o }) => 2 * colorOf(o) + (o === 1 || o === 2 ? 1 : 0));
@@ -498,7 +510,7 @@ function showLesson(k) {
 // ---- Coach ----
 function coach(yours) {
   // Online, the host decides whether both players may use the coach.
-  const allowed = !online || online.coach, active = allowed && $('coach').checked && yours;
+  const allowed = !tour && (!online || online.coach), active = allowed && $('coach').checked && yours;
   $('coach').parentElement.hidden = !allowed;
   $('advice').hidden = !active;
   // Once the match is decided, there is nothing left to plan for.

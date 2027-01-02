@@ -27,7 +27,7 @@ How Squeeze the Center differs from [*Squeezed!*](https://electorama.com/2026/sq
 
 ## The web game
 
-- **Added:** online play against a friend, a coach that explains its picks, voting-theory demonstrations, a recount of each finished match by a Condorcet method, and a [Lab](lab.html) for trying other rules.
+- **Added:** a guided tutorial, online play against a friend, a coach that explains its picks, voting-theory demonstrations, a recount of each finished match by a Condorcet method, and a [Lab](lab.html) for trying other rules.
 - **Left out:** the Simple rules (5 voters), “What if?” replays, undo, match seeds, and printable action cards.
 
 ---

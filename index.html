@@ -23,6 +23,7 @@
   <h2 id="starttitle">Choose your color</h2>
   <p>Every district elects one seat in the legislature using <b>ranked-choice voting</b> (instant runoff voting). Win more seats than <span id="rival">the AI</span>.</p>
   <p>Voters rank the candidates. If nobody gets more than half of the first choices, the candidate with the fewest is eliminated, and their voters move to their next choice. This is called "<b>ranked-choice voting</b>", which is the commonly used name for "instant runoff voting", but there are <a href="https://en.wikipedia.org/wiki/Ranked_voting" target="_blank" rel="noopener">other ways to count ranked votes</a>.</p>
+  <p id="learnrow"><button id="learn" class="main">Learn to play</button> <span>New here? Play one short district, with help at every step.</span></p>
   <div id="colors"></div>
   <div class="settings">
     <label>Legislature <select id="size"><option value="5">5 seats</option><option value="7" selected>7 seats</option><option value="9">9 seats</option></select></label>
@@ -50,6 +51,12 @@
 
 <div class="play">
 <div>
+<section id="tour" aria-labelledby="tourtitle">
+  <div class="bar"><h2 id="tourtitle" tabindex="-1"></h2><button id="tourleave">Leave tutorial</button></div>
+  <div id="tourtext" aria-live="polite"></div>
+  <div id="tourbuttons" class="actions"></div>
+  <progress id="tourprogress" aria-label="Tutorial progress"></progress>
+</section>
 <section id="table" aria-label="District">
   <div class="bar"><h2 id="district"></h2><span id="foe"></span><span class="menus"><label id="skillmenu">Opponent <select id="skill"></select></label><label>View <select id="view"><option value="cards">Cards in rows</option></select></label></span></div>
   <div id="foerow"><div id="foehand" role="img"></div><div id="piles" aria-hidden="true"><div><div id="draw" class="card back"></div>Draw</div><div><div id="discards" class="card"></div>Discards</div></div></div>
@@ -147,6 +154,7 @@
 <script src="js/legislature.js"></script>
 <script src="js/motion.js"></script>
 <script src="js/game.js"></script>
+<script src="js/tutorial.js"></script>
 <script src="js/connect.js"></script>
 <script src="js/online.js"></script>
 </body>

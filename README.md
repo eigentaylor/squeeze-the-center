@@ -5,6 +5,7 @@ A two-player card game about the center squeeze in ranked-choice voting (instant
 **[Play it here](https://eigentaylor.github.io/squeeze-the-center/)**
 
 - **Game:** `index.html`, against an AI or a friend online, with an optional coach
+- **Tutorial:** choose **Learn to play** on the start screen to play one guided district
 - **Lab:** `lab.html`, for trying other rules and running simulations
 - **Real deck:** `real-deck.html` explains how to play in person, and `companion.html` is the Phone Companion, which keeps track of the match
 - **Rules:** [RULES.md](RULES.md), the full rules
@@ -38,6 +39,7 @@ Choose **Play a friend online**, pick a color, and send the link. To try it alon
 |---|---|
 | `js/engine.js` | Rules, count, AI and coach, shared by the game and the Lab |
 | `js/game.js`, `css/game.css` | The game page |
+| `js/tutorial.js` | The tutorial: a fixed district on the real table, and what it says at each step |
 | `real-deck.html`, `css/deck.css` | How to play with a real deck |
 | `companion.html`, `js/companion.js` | The Phone Companion: seats, swaps, campaigns and an animated count for a real-deck match |
 | `js/count.js` | The steps of the count, its explanation and the Sankey diagram, shared by the game and the companion |
@@ -50,6 +52,7 @@ Choose **Play a friend online**, pick a color, and send the link. To try it alon
 | `js/online.js`, `js/connect.js` | Matches against a friend, and the connection between the browsers |
 | `js/vendor/` | PeerJS, unmodified, with its licenses. Loaded only for online play |
 | `tests/engine.test.js` | Engine tests |
+| `tests/tutorial.test.js` | Checks that what the tutorial teaches is true |
 | `experiments/legislature.js` | Simulated matches, to check that the scoring is fair |
 | `serve.js` | The server for `npm start` |
 
