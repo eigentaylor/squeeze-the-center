@@ -1,6 +1,6 @@
 # Changes from *Squeezed!*
 
-How Squeeze the Center differs from [*Squeezed!*](https://electorama.com/2026/squeezed/) by Rob Lanphier, compared with the Standard rules of its version 0.2.4 (December 31, 2026). Full rules: [RULES.md](RULES.md).
+How Squeeze the Center differs from [*Squeezed!*](https://electorama.com/2026/squeezed/) by Rob Lanphier, compared with the Standard rules of its version 0.2.4 (December 31, 2026). This page is updated whenever the rules change. Full rules: [RULES.md](RULES.md).
 
 ## Rules
 
