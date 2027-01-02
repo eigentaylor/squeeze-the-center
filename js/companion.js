@@ -11,7 +11,8 @@ let match = fresh(Math.random() < .5 ? 0 : 1, 7);
 // Earlier states to go back to, as {label, match}.
 let past = [];
 // The animated count in the helper: the step it is at (see bar.js), or null while you enter votes. counted is set at the end.
-let stage = null, counted = false, timer = 0;
+// building is set if the count builds the diagram up from the first round, which it does in a replay.
+let stage = null, counted = false, building = false, timer = 0;
 const bar = makeBar('on'), flow = makeFlow();
 
 // Whether x is a match that this page saved, and not something broken.
@@ -61,12 +62,19 @@ function newMatch() {
 }
 function vote(kind, by) { change(() => { match.votes[kind] += by; }); }
 
-// Steps through the count like the game does. The winner is picked at the end, and not before, to keep the suspense.
+// Keeps the diagram where it is on the screen while what is above it changes.
+function steady(run) {
+  const top = () => $('flow').getBoundingClientRect().top, was = top();
+  run(); scrollBy({ top: top() - was, behavior: 'instant' });
+}
+// Steps through the count like the game does, and picks the winner at the end.
 function stopCount() { clearTimeout(timer); stage = null; counted = false; }
-function startCount() {
-  stopCount(); match.picked = null;
-  if (lessMotion()) finishCount(); else showStage(FULL);
-  $('helper').scrollIntoView({ behavior: lessMotion() ? 'auto' : 'smooth' });
+function startCount(replay) {
+  stopCount(); match.picked = null; building = replay;
+  steady(() => { if (lessMotion()) finishCount(); else showStage(FULL); });
+  // Scrolls no more than it takes to see everything from the text to the bar.
+  const top = $('verdict').getBoundingClientRect().top - 8, below = $('bar').getBoundingClientRect().bottom + 8 - innerHeight;
+  scrollBy({ top: Math.min(top, Math.max(0, below)), behavior: lessMotion() ? 'auto' : 'smooth' });
 }
 function showStage(s) {
   stage = s; render();
@@ -139,30 +147,31 @@ function renderCount(votes) {
   const entering = stage === null, result = total === VOTERS ? resultOf(votes) : null, kind = result && seatFor(votes);
   $('entry').hidden = $('clear').hidden = !entering;
   $('clear').disabled = !total;
-  $('verdict').textContent = entering ? `${total} of ${VOTERS} voters` : !counted ? stepText(stage, result.out) :
+  const board = voters(votes), now = result ?? countNow(board);
+  $('verdict').textContent = entering ? `${total} of ${VOTERS} voters.${!total ? '' : now.w < 0 ? ' Dead heat so far.' : ` ${Named[now.w]} would win.`}` : !counted ? stepText(stage, result.out) :
     roy(kind) ? `The Independent wins, leaning ${SIDES[col(kind)]}.` : `${SIDES[col(kind)]} wins!`;
   // Each voter keeps its own name, so that the bar can slide it to its new place.
-  const board = voters(votes), ids = votes.flatMap((n, k) => Array.from({ length: n }, (_, i) => `${k}.${i}`));
+  const ids = votes.flatMap((n, k) => Array.from({ length: n }, (_, i) => `${k}.${i}`));
   $('bar').hidden = !total;
   bar.update({ board, ids, stage, out: result?.out ?? null, won: counted ? result.w : null });
   $('count').hidden = counted;
   $('count').disabled = entering && !result;
   $('count').textContent = entering ? 'Start the count' : 'Skip the count';
-  $('why').hidden = $('recordhere').hidden = $('replay').hidden = $('edit').hidden = !counted;
+  $('recordhere').hidden = $('replay').hidden = $('edit').hidden = !counted;
   $('recordhere').disabled = match.picked === null;
-  // The diagram only shows what has been counted, and nothing while you enter votes.
-  const { gone, note } = entering ? {} : secondRound(result);
-  $('flow').hidden = entering;
-  flow.update(entering ? { board: [] } : { board, ids, out: gone, winner: counted ? result.w : null, stage: counted ? null : stage });
-  $('why').replaceChildren(...counted ? [...note, ...explainCount(board, result)] : []);
+  // While you enter votes, the diagram shows how the count would go so far.
+  const { gone, note } = secondRound(now), running = !entering && !counted;
+  $('flow').hidden = !total;
+  flow.update({ board, ids, out: gone, winner: running ? null : now.w, stage: running ? stage : null, grow: building });
+  $('why').replaceChildren(...!total || running ? [] : entering ? [el('p', 'hint', 'If the count were held now'), preview(now), ...note] : [...note, ...explainCount(board, result)]);
 }
 $('bar').append(bar.root);
 $('flow').append(flow.root);
 $('record').onclick = record;
 $('recordhere').onclick = () => { record(); scrollTo({ top: 0, behavior: lessMotion() ? 'auto' : 'smooth' }); };
-$('count').onclick = () => stage === null ? startCount() : finishCount();
-$('replay').onclick = startCount;
-$('edit').onclick = () => editVotes(() => { });
+$('count').onclick = () => stage === null ? startCount(false) : finishCount();
+$('replay').onclick = () => startCount(true);
+$('edit').onclick = () => steady(() => editVotes(() => { }));
 $('undo').onclick = undo;
 $('fresh').onclick = newMatch;
 $('switch').onclick = () => change(() => { match.opener = 1 - match.opener; });
