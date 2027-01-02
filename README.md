@@ -54,6 +54,8 @@ Choose **Play a friend online**, pick a color, and send the link. To try it alon
 - Royalty loses ties for the fewest votes.
 - The first side to win a set number of seats wins the match. If that is Royalty, both players lose.
 
+[CHANGES.md](CHANGES.md) has the full comparison.
+
 ## License
 
 Squeeze the Center is copyright © 2026 eigentaylor. It is a modified version of *Squeezed!*, copyright © 2026 Rob Lanphier.
