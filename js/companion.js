@@ -160,10 +160,10 @@ function renderCount(votes) {
   $('recordhere').hidden = $('replay').hidden = $('edit').hidden = !counted;
   $('recordhere').disabled = match.picked === null;
   // While you enter votes, the diagram shows how the count would go so far.
-  const { gone, note } = secondRound(now), running = !entering && !counted;
+  const { gone, stopped } = secondRound(now), running = !entering && !counted;
   $('flow').hidden = !total;
-  flow.update({ board, ids, out: gone, winner: running ? null : now.w, stage: running ? stage : null, grow: building });
-  $('why').replaceChildren(...!total || running ? [] : entering ? [el('p', 'hint', 'If the count were held now'), preview(now), ...note] : [...note, ...explainCount(board, result)]);
+  flow.update({ board, ids, out: gone, winner: running ? null : now.w, stage: running ? stage : null, grow: building, stopped });
+  $('why').replaceChildren(...!total || running ? [] : entering ? [el('p', 'hint', 'If the count were held now'), preview(now), ...stopped ? [dashedNote(gone, 'would stop')] : []] : [...explainCount(board, result), ...stopped ? [dashedNote(gone, 'stopped')] : []]);
 }
 $('bar').append(bar.root);
 $('flow').append(flow.root);
