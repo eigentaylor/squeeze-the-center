@@ -213,6 +213,27 @@ function wander(each,districts=40){
     each(g);g=nextGame(g,d%2);
   }
 }
+test('with a win already certain, the coach places a voter and saves the campaign and the joker',()=>{
+  for(let i=0;i<8;i++){
+    const g=newGame({...CFG},0);g.color=[0,1];g.board=[2,1,0,0,0,0,0,0];g.phys=g.board.slice();g.jk=g.board.map(()=>false);
+    g.hands[0]=[4,0,0];g.ply=8;g.turn=0;g.swaps=[0,1];g.camp=[1,1];
+    const pool=fullDeck(g.cfg.K,g.cfg.J);for(const t of[...g.board,...g.hands[0]])pool.splice(pool.indexOf(t),1);
+    shuffle(pool);g.hands[1]=pool.splice(0,2);g.deck=pool;
+    let a;coachTurns(g,0,x=>{a=x;},{size:7,score:[1,0,0,0],level:'mc'});
+    assert.equal(a.verdict,'locked');assert.ok(!a.best.mv.camp&&a.best.mv.t===0,JSON.stringify(a.best.mv));
+  }
+});
+test('the coach never spends a joker as a card you also hold',()=>{
+  let seen=0;
+  while(seen<25){
+    const g=newGame({...CFG},0),n=Math.random()*8|0;for(let i=0;i<n;i++)apply(g,greedyMove(g.board,g.hands[g.turn],g.color[g.turn],'royal',.15));
+    const h=g.hands[0];if(g.turn!==0||!h.includes(4)||h.every(t=>t===4))continue;seen++;
+    const{rows,best}=rateAll(g,0,Array.from({length:60},()=>imagine(g,0)),{size:7,score:[1,0,1,1],level:'mc'});
+    assert.ok(rows.includes(best));
+    for(const{mv}of rows)if(!mv.rebuild&&!mv.swap&&(mv.camp?mv.use:mv.t)===4)assert.ok(!h.includes(mv.camp?mv.to:mv.as));
+    for(const t of new Set(h))if(t<4)assert.ok(rows.some(r=>isPlace(r)&&r.mv.t===t));
+  }
+});
 test('the view for a friend shows their side and nothing they should not know',()=>{
   const seen=[{},{}];
   wander(g=>{

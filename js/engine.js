@@ -433,17 +433,30 @@ function rateRebuild(g,me,worlds,plan){
 // How far ahead anything but placing must be for the coach to pick it, in points.
 const tooClose=plan=>2.5*(plan.worth[0]-plan.worth[3]);
 const isPlace=r=>!r.mv.swap&&!r.mv.camp&&!r.mv.rebuild;
+// The best of these rows, which are sorted. Anything but placing must be clearly better, because swaps and campaigns are
+// worth saving and estimates are rough.
+function pickRow(rows,plan){const[top]=rows,place=rows.find(isPlace);return place&&top.m-place.m<=tooClose(plan)?place:top;}
+// Drops the moves that use a joker as a card you also hold. Saving the joker is never worse, because it can do all that the
+// card can. The imagined players may still waste a saved joker, so the card's move gets the joker's estimate if that is higher.
+function saveJokers(rows,hand){
+  return rows.filter(r=>{
+    const{t,as,to,use,camp,swap}=r.mv,card=camp?to:as;
+    if(swap||(camp?use:t)!==4||!hand.includes(card))return true;
+    const real=rows.find(({mv:x})=>camp?x.camp&&x.t===t&&x.to===to&&x.use===card:!x.camp&&!x.swap&&x.t===card);
+    if(r.m>real.m)Object.assign(real,{q:r.q,p:r.p,m:r.m});
+    return false;
+  });
+}
 function rateAll(g,me,worlds,match){
   const after=match?planMatch(match,g.first!==me):o=>[1,.5,.5,0][o],worth=[0,1,2,3].map(o=>after(o)),plan={after,worth},c=g.color[me];
   aim(c,mids(worth));
   if(match?.level==='greedy')MID[1-c]=[0,0]; // the simple AI only wants to win
-  const rows=moves(g).map(mv=>rateMove(g,me,mv,worlds,plan));
+  const rows=saveJokers(moves(g).map(mv=>rateMove(g,me,mv,worlds,plan)),g.hands[me]);
   MID=NONE;
   if(match)rows.push(rateRebuild(g,me,worlds,plan));
   rows.sort((a,b)=>b.m-a.m);
-  // Anything but placing must be clearly better, because swaps and campaigns are worth saving and estimates are rough.
-  const place=rows.find(isPlace),top=rows.find(r=>!r.mv.rebuild);
-  let best=place&&top.m-place.m<=tooClose(plan)?place:top;
+  const legal=rows.filter(r=>!r.mv.rebuild),[top]=legal;
+  let best=pickRow(legal,plan);
   // In simulated matches, rebuilding paid off only when it looked at least 2 points better.
   if(rows[0].mv.rebuild&&rows[0].m-top.m>=2)best=rows[0];
   return{rows,best,plan};
@@ -499,12 +512,12 @@ function coachTurns(g,me,send,match){
   const tell=(best,verdict,rule=null,more={})=>send({rows,best,verdict,why:match?explain(rows,best,plan,rule):null,...more});
   tell(best,'thinking');
   const lock=solve(g,me,win,null);
-  if(lock.now())return tell(legal.find(r=>lock.after(r.mv))||best,'locked','locked');
+  if(lock.now())return tell(pickRow(legal.filter(r=>lock.after(r.mv)),plan)||best,'locked','locked');
   const hands=handsFrom(unseen(g,me),g.hands[1-me].length);
   const possible=hands.some(h=>solve(g,me,win,h).now());
   const guard=solve(g,me,safe,null);
   let guardRow=null;
-  if(guard.now()){guardRow=legal.find(r=>guard.after(r.mv));}
+  if(guard.now())guardRow=pickRow(legal.filter(r=>guard.after(r.mv)),plan);
   // If you can't win, stop them from scoring, unless an Independent is no better for you or rebuilding is.
   const block=!possible&&guardRow&&worth[2]>worth[3]&&!(best.mv.rebuild&&best.m>guardRow.m);
   tell(block?guardRow:best,possible?'uncertain':'doomed',block?'guard':null,{guard:!!guardRow});
