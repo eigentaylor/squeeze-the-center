@@ -1,5 +1,5 @@
 // Squeeze the Center: the legislature, as a half circle and in words. Copyright (C) 2026 eigentaylor.
-// SPDX-License-Identifier: AGPL-3.0-or-later. Shared by the game (index.html) and the table companion (companion.html).
+// SPDX-License-Identifier: AGPL-3.0-or-later. Shared by the game (index.html) and the phone companion (companion.html).
 'use strict';
 // A seat is the kind of voter it is named after (see KINDS): 0 Black, 1 Center-Black (an Independent who leans Black),
 // 2 Red, 3 Center-Red. kinds lists the seats filled so far, and size is how many there will be.

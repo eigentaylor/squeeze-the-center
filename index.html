@@ -16,7 +16,7 @@
 <main>
 <header>
   <h1>Squeeze the Center: A Ranked-Choice Voting Card Game</h1>
-  <nav><button id="new" hidden>New match</button> <a href="#rules">Rules</a> <a href="lab.html">Lab</a> <a href="https://electorama.com/2026/squeezed/">Original by Rob Lanphier</a> <a href="https://github.com/eigentaylor/squeeze-the-center/blob/main/CHANGES.md">What’s different</a></nav>
+  <nav><button id="new" hidden>New match</button> <a href="#rules">Rules</a> <a href="real-deck.html" target="_blank" rel="noopener">Play in person</a> <a href="companion.html" target="_blank" rel="noopener">Phone Companion</a> <a href="lab.html">Lab</a> <a href="https://electorama.com/2026/squeezed/">Original by Rob Lanphier</a> <a href="https://github.com/eigentaylor/squeeze-the-center/blob/main/CHANGES.md">What’s different</a></nav>
 </header>
 
 <section id="start" aria-labelledby="starttitle">
@@ -30,7 +30,7 @@
     <button id="friend" class="main">Play a friend online</button>
     <button id="back" hidden>Back to your match</button>
   </div>
-  <p>Have a real deck of cards? <a href="real-deck.html">Learn to play in person</a>, and <a href="companion.html">keep score on your phone</a>.</p>
+  <p>Have a real deck of cards? <a href="real-deck.html" target="_blank" rel="noopener">Learn to play in person</a>, and keep track of the match with the <a href="companion.html" target="_blank" rel="noopener">Phone Companion</a>.</p>
   <p id="friendnote" hidden>Pick a color to get a link for your friend. They get the other color.</p>
 </section>
 
@@ -89,7 +89,7 @@
   <p>You play Black or Red. Win districts by ranked-choice voting (instant runoff voting), and win more seats in the legislature than your opponent. A third candidate, the <b>Independent</b>, can win seats too.</p>
   <h3>Voters</h3>
   <div id="key"></div>
-  <p>The large symbol is the voter's first choice, and the small one is its second. With <a href="real-deck.html">a real deck</a>, number cards 2–10 vote for their color and aces and face cards (A, J, Q, K) are the ⚜ voters: they vote for the Independent, and then for the color they lean to. In the original <i>Squeezed!</i>, aces vote for their color first.</p>
+  <p>The large symbol is the voter's first choice, and the small one is its second. With <a href="real-deck.html" target="_blank" rel="noopener">a real deck</a>, number cards 2–10 vote for their color and aces and face cards (A, J, Q, K) are the ⚜ voters: they vote for the Independent, and then for the color they lean to. In the original <i>Squeezed!</i>, aces vote for their color first.</p>
   <p>A <b>joker</b> becomes any of the four voters when you play it, and stays that way.</p>
   <h3>A district</h3>
   <p>You each hold 6 cards, and the district starts with 1 voter. The opener takes 1 turn, then you take 2 turns each. On your turn, do one of these:</p>
@@ -142,6 +142,7 @@
 <script src="js/engine.js"></script>
 <script src="js/coach.js"></script>
 <script src="js/bar.js"></script>
+<script src="js/count.js"></script>
 <script src="js/legislature.js"></script>
 <script src="js/motion.js"></script>
 <script src="js/game.js"></script>

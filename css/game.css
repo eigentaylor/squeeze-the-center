@@ -16,7 +16,7 @@ header, .bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-co
 h1 { margin: 0; font-size: 1.5rem; }
 h2 { margin: 0; font-size: 1.1rem; }
 h3 { margin: 1rem 0 .3rem; font-size: 1rem; }
-nav a { margin-left: .8rem; }
+nav a { display: inline-block; margin-left: .8rem; }
 a { color: #a9b9e8; }
 p { margin: .5rem 0; }
 section, details { margin: .8rem 0; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }

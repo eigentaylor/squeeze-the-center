@@ -1,4 +1,4 @@
-// Squeeze the Center: the table companion, which keeps track of a match played with a real deck.
+// Squeeze the Center: the phone companion, which keeps track of a match played with a real deck.
 // Copyright (C) 2026 eigentaylor. SPDX-License-Identifier: AGPL-3.0-or-later.
 'use strict';
 const $ = id => document.getElementById(id), SAVED = 'squeeze-table', VOTERS = 9, SIZES = [5, 7, 9];
@@ -10,6 +10,9 @@ const fresh = (opener, size) => ({ size, opener, seats: [], used: unused(), pick
 let match = fresh(Math.random() < .5 ? 0 : 1, 7);
 // Earlier states to go back to, as {label, match}.
 let past = [];
+// The animated count in the helper: the step it is at (see bar.js), or null while you enter votes. counted is set at the end.
+let stage = null, counted = false, timer = 0;
+const bar = makeBar('on');
 
 // Whether x is a match that this page saved, and not something broken.
 function valid(x) {
@@ -33,12 +36,14 @@ function remember(label) { past.push({ label, match: structuredClone(match) }); 
 const button = (cls, run, ...kids) => { const e = el('button', cls, ...kids); e.onclick = run; return e; };
 const voters = votes => votes.flatMap((n, kind) => Array(n).fill(kind));
 // Who wins with these votes, as the kind of seat.
+const resultOf = votes => tally(voters(votes), 'royal'), lastStage = () => resultOf(match.votes).out === null ? FIRST : MOVED;
+const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const seatFor = votes => [0, 1, 3, 2][outcome(voters(votes), 'royal', 0)];
 
 function record() {
   if (match.picked === null || match.seats.length >= match.size) return;
   const text = `seat ${match.seats.length + 1} (${KINDS[match.picked]})`;
-  remember(text);
+  remember(text); stopCount();
   change(() => { match.seats.push(match.picked); match.used = unused(); match.picked = null; match.votes = [0, 0, 0, 0]; });
   $('helper').open = false;
   $('said').textContent = `Recorded ${text}.`;
@@ -46,23 +51,39 @@ function record() {
 function undo() {
   const last = past.pop();
   if (!last) return;
-  change(() => { match = last.match; });
+  change(() => { match = last.match; recall(); });
   $('said').textContent = `Undid ${last.label}.`;
 }
 function newMatch() {
-  remember('new match');
+  remember('new match'); stopCount();
   change(() => { match = fresh(1 - match.opener, match.size); });
   $('said').textContent = 'Started a new match.';
   scrollTo({ top: 0 });
 }
-function vote(kind, by) {
-  change(() => {
-    const full = sum(match.votes) === VOTERS;
-    match.votes[kind] += by;
-    // A full count picks the winner. Taking a voter away again takes that back.
-    if (sum(match.votes) === VOTERS) match.picked = seatFor(match.votes);
-    else if (full) match.picked = null;
-  });
+function vote(kind, by) { change(() => { match.votes[kind] += by; }); }
+
+// Steps through the count like the game does. The winner is picked at the end, and not before, to keep the suspense.
+function stopCount() { clearTimeout(timer); stage = null; counted = false; }
+function startCount() {
+  stopCount(); match.picked = null;
+  if (lessMotion()) finishCount(); else showStage(FULL);
+  $('helper').scrollIntoView({ behavior: lessMotion() ? 'auto' : 'smooth' });
+}
+function showStage(s) {
+  stage = s; render();
+  timer = setTimeout(() => stage < lastStage() ? showStage(stage + 1) : finishCount(), PAUSE[s]);
+}
+function finishCount() {
+  const here = document.activeElement === $('count');
+  clearTimeout(timer); stage = lastStage(); counted = true;
+  change(() => { match.picked = seatFor(match.votes); });
+  if (here) $('recordhere').focus({ preventScroll: true });
+}
+function editVotes(edit) { stopCount(); change(() => { match.picked = null; edit(); }); }
+// Shows a finished count again after a reload or an undo.
+function recall() {
+  stopCount();
+  if (sum(match.votes) === VOTERS && match.picked === seatFor(match.votes)) { counted = true; stage = lastStage(); $('helper').open = true; }
 }
 
 function render() {
@@ -95,7 +116,7 @@ function render() {
       return e;
     }));
     $('record').disabled = picked === null;
-    $('record').textContent = picked === null ? 'Tap who won' : `Record seat ${seats.length + 1} for ${KINDS[picked]}`;
+    $('record').textContent = $('recordhere').textContent = picked === null ? 'Tap who won' : `Record seat ${seats.length + 1} for ${KINDS[picked]}`;
     renderCount(votes);
   }
 
@@ -116,26 +137,36 @@ function renderCount(votes) {
     return el('div', 'tallyrow', el('span', 'what', el('b', '', KINDS[k]), el('span', '', ['2–10 ♠♣', 'A J Q K ♠♣', '2–10 ♥♦', 'A J Q K ♥♦'][k].replace(/[♠♣♥♦]/g, '$&\uFE0E'))),
       step(-1, '−', 'Remove a', !votes[k]), el('b', 'num', String(votes[k])), step(1, '+', 'Add a', total >= VOTERS));
   }));
+  const entering = stage === null, result = total === VOTERS ? resultOf(votes) : null, kind = result && seatFor(votes);
+  $('entry').hidden = $('clear').hidden = !entering;
   $('clear').disabled = !total;
-  $('verdict').textContent = total < VOTERS ? `${total} of ${VOTERS} voters` : explain(votes);
-}
-// How the count goes, in a few sentences.
-function explain(votes) {
-  const { w, f, out } = tally(voters(votes), 'royal'), red = votes[2] + votes[3], stronger = red > VOTERS / 2 ? 1 : 0;
-  const more = `There are ${Math.max(red, VOTERS - red)} ${SIDES[stronger].toLowerCase()} voters and ${Math.min(red, VOTERS - red)} ${SIDES[1 - stronger].toLowerCase()}`;
-  const start = `First choices: Red ${f[1]}, Independent ${f[2]}, Black ${f[0]}. `, lean = ` ${more}, so they lean ${SIDES[stronger]}.`;
-  if (out === null) return start + `${Named[w]} has a majority and wins.${w === 2 ? lean : ''}`;
-  if (out === 2) {
-    const tied = f[2] === Math.min(f[0], f[1]);
-    return start + `The Independent ${tied ? 'is tied for the fewest' : 'has the fewest'}, so they're out. ${more}, so ${SIDES[w]} wins.`;
+  $('verdict').textContent = entering ? `${total} of ${VOTERS} voters` : !counted ? stepText(stage, result.out) :
+    roy(kind) ? `The Independent wins, leaning ${SIDES[col(kind)]}.` : `${SIDES[col(kind)]} wins!`;
+  // Each voter keeps its own name, so that the bar can slide it to its new place.
+  const board = voters(votes), ids = votes.flatMap((n, k) => Array.from({ length: n }, (_, i) => `${k}.${i}`));
+  $('bar').hidden = !total;
+  bar.update({ board, ids, stage, out: result?.out ?? null, won: counted ? result.w : null });
+  $('count').hidden = counted;
+  $('count').disabled = entering && !result;
+  $('count').textContent = entering ? 'Start the count' : 'Skip the count';
+  $('why').hidden = $('recordhere').hidden = $('replay').hidden = $('edit').hidden = !counted;
+  $('recordhere').disabled = match.picked === null;
+  // Draw the diagram once for each count, or its animation would start over with every tap.
+  const key = counted ? votes.join() : '';
+  if (key !== $('why').dataset.votes) {
+    $('why').dataset.votes = key;
+    $('why').replaceChildren(...counted ? [el('h3', '', 'Where the votes went'), ...rounds(board, result), ...explainCount(board, result)] : []);
   }
-  return start + `${SIDES[out]} has the fewest, so its voters go to the Independent, who wins.${lean}`;
 }
-
+$('bar').append(bar.root);
 $('record').onclick = record;
+$('recordhere').onclick = () => { record(); scrollTo({ top: 0, behavior: lessMotion() ? 'auto' : 'smooth' }); };
+$('count').onclick = () => stage === null ? startCount() : finishCount();
+$('replay').onclick = startCount;
+$('edit').onclick = () => editVotes(() => { });
 $('undo').onclick = undo;
 $('fresh').onclick = newMatch;
 $('switch').onclick = () => change(() => { match.opener = 1 - match.opener; });
-$('clear').onclick = () => change(() => { if (sum(match.votes) === VOTERS) match.picked = null; match.votes = [0, 0, 0, 0]; });
+$('clear').onclick = () => editVotes(() => { match.votes = [0, 0, 0, 0]; });
 $('size').onchange = () => change(() => { match.size = +$('size').value; });
-load(); render();
+load(); recall(); render();

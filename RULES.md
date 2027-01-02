@@ -36,7 +36,7 @@ A winning Independent **leans** to the color with more voters in the district, c
 
 - Each district elects one seat in a **legislature of 7 seats**. (You can use 5 or 9 for a shorter or longer game, but keep it odd.)
 - **The player with more seats wins**, even without a majority, and even if Independents hold most of the seats.
-- If you have the same number of seats, **the color that more Independents lean to wins**. There is always a winner. To keep track, use the [table companion](https://eigentaylor.github.io/squeeze-the-center/companion.html) on a phone, or set aside a card of the color each Independent leans to.
+- If you have the same number of seats, **the color that more Independents lean to wins**. There is always a winner. To keep track, use the [Phone Companion](https://eigentaylor.github.io/squeeze-the-center/companion.html) on a phone, or set aside a card of the color each Independent leans to.
 - The match is decided once the seats still to come can't change who wins. Play them anyway if you both want to see the final legislature.
 - Keep your hand between districts. Discard the placed voters and draw back to 6. Swap and campaign reset.
 - When the draw pile runs out, shuffle the discards.

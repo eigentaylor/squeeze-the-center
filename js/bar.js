@@ -117,6 +117,7 @@ function makeBar(look){
       const[a,b]=moved?t===lead&&first(t)!==out?span(x=>side(x)===first(t)):[0,0]:span(x=>x===t);
       label(e,a,b,n);if(a!==b)e.textContent=b-a;
     });
+    root.classList.toggle('tight',total[2]===1&&(total[0]===1||total[1]===1));
     root.classList.toggle('compare',stage===FIRST);
     root.setAttribute('aria-label',`Votes: ${[1,2,0].map(s=>`${SIDES[s]} ${total[s]}`).join(', ')}`);
   }

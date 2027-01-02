@@ -6,15 +6,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Table companion: Squeeze the Center</title>
+<title>Phone Companion: Squeeze the Center</title>
 <meta name="description" content="Keep track of the seats, swaps and campaigns while you play Squeeze the Center with a real deck.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f4f0e6'/%3E%3Ccircle cx='7' cy='21' r='4.5' fill='%23b3262b'/%3E%3Ccircle cx='16' cy='11' r='4.5' fill='%236a45a0'/%3E%3Ccircle cx='25' cy='21' r='4.5' fill='%231d2126'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/bar.css">
 <link rel="stylesheet" href="css/deck.css">
 </head>
 <body class="deck">
 <main>
-<header><h1>Table companion</h1><nav><a href="real-deck.html">How to play</a></nav></header>
+<header><h1>Phone Companion</h1><nav><a href="real-deck.html">How to play</a></nav></header>
 
 <section id="scores" aria-label="Legislature"></section>
 <div id="ending" aria-live="polite" hidden></div>
@@ -27,10 +28,16 @@
   <button id="record" class="main wide"></button>
   <details id="helper">
     <summary>Count the votes for me</summary>
-    <p>Enter the 9 voters on the table. Count a joker as the voter it was played as.</p>
-    <div id="counts"></div>
+    <div id="entry">
+      <p>Enter the 9 voters on the table. Count a joker as the voter it was played as.</p>
+      <div id="counts"></div>
+    </div>
     <p id="verdict" role="status"></p>
-    <button id="clear" class="small">Clear</button>
+    <div id="bar"></div>
+    <button id="count" class="main wide"></button>
+    <div id="why"></div>
+    <button id="recordhere" class="main wide"></button>
+    <div class="actions"><button id="replay" class="small">Replay the count</button><button id="edit" class="small">Change the votes</button><button id="clear" class="small">Clear</button></div>
   </details>
 </section>
 
@@ -45,6 +52,7 @@
 </main>
 <script src="js/engine.js"></script>
 <script src="js/bar.js"></script>
+<script src="js/count.js"></script>
 <script src="js/legislature.js"></script>
 <script src="js/companion.js"></script>
 </body>
