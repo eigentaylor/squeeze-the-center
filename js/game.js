@@ -337,10 +337,10 @@ function renderTally() {
   flowBox.hidden = !real && !$('preview').checked;
   if (!real) building = flowBox.hidden;
   if (flowBox.hidden) return;
-  const { gone, note } = secondRound(now);
-  flow.update({ board: g.board, ids: g.board.map((t, i) => `${matches}/${log[0].n}/${i}`), line: g.line, out: gone, winner: running ? null : now.w, stage: running ? stage ?? FULL : null, grow: building });
-  flowTitle.textContent = running ? 'Where the votes go' : real ? 'Where the votes went' : quit ? 'If the votes were counted anyway' : 'If the count were held now';
-  flowText.replaceChildren(...running ? [] : [...real ? [] : [preview(now)], ...note]);
+  const { gone, stopped } = secondRound(now);
+  flow.update({ board: g.board, ids: g.board.map((t, i) => `${matches}/${log[0].n}/${i}`), line: g.line, out: gone, winner: running ? null : now.w, stage: running ? stage ?? FULL : null, grow: building, stopped });
+  flowTitle.textContent = real && stopped && !(running && building) ? 'If there were a second round' : running ? 'Where the votes go' : real ? 'Where the votes went' : quit ? 'If the votes were counted anyway' : 'If the count were held now';
+  flowText.replaceChildren(...running ? [] : real ? stopped ? [el('p', 'hint', `${Named[now.w]} already has a majority, so the count stopped here.`)] : [] : [preview(now), ...stopped ? [dashedNote(gone, 'would stop')] : []]);
 }
 function renderHand(yours, legal) {
   const hand = g.hands[YOU], rebuilding = mode === 'rebuild';

@@ -59,14 +59,15 @@ function makeFlow() {
   function strand() {
     const title = svg('title', {}), path = svg('path', { 'stroke-width': THICK, pathLength: 1 }, title);
     layer.append(path);
-    // a and b are its heights on the left and the right, and grown is how much of it there is so far.
-    return { path, title, draw([a, b, grown]) { set(path, { d: `M${x0} ${a}C${mid} ${a} ${mid} ${b} ${x1} ${b}`, 'stroke-dasharray': grown < 1 ? `${grown} 1` : 'none' }); } };
+    // a and b are its heights on the left and the right, grown is how much of it there is so far, and dashed is 0 or 1.
+    return { path, title, draw([a, b, grown, dashed]) { set(path, { d: `M${x0} ${a}C${mid} ${a} ${mid} ${b} ${x1} ${b}`, 'stroke-dasharray': dashed > .5 ? `${'.06 .04 '.repeat(Math.round(grown * 10))}0 1` : grown < 1 ? `${grown} 1` : 'none' }); } };
   }
 
   // ids name the voters, so that each one keeps its own strand, and line is their order. out is the side that is eliminated,
   // if any. stage is a step of the animated count (see bar.js), or null if there is none. Each step highlights its part of
   // the diagram. With grow, the diagram shows only the first round until the votes move, and then the strands grow across.
-  function update({ board, ids = [...board.keys()], line, out = null, winner = null, stage = null, grow = false }) {
+  // stopped means that the count ended with a majority, so the votes that move are dashed: they never really did.
+  function update({ board, ids = [...board.keys()], line, out = null, winner = null, stage = null, grow = false, stopped = false }) {
     const moved = stage === null || stage === MOVED, whole = moved || !grow, order = arrange(board, line);
     const ends = [first, t => whole && first(t) === out ? second(t) : first(t)], said = [];
     // Stacks each column. A side without votes closes up between its neighbors.
@@ -94,15 +95,15 @@ function makeFlow() {
       if (lessMotion()) s.path.remove(); else setTimeout(() => s.path.remove(), TIME);
     }
     board.forEach((t, i) => {
-      const a = heights[0][i], b = heights[1][i], leaves = first(t) === out;
+      const a = heights[0][i], b = heights[1][i], leaves = first(t) === out, dashed = +(stopped && whole && leaves);
       let s = strands.get(ids[i]);
       // A new strand grows from left to right.
-      if (!s) { s = strand(); strands.set(ids[i], s); aim(s, [a, b, 0]); }
-      aim(s, [a, b, whole ? 1 : STUB]);
+      if (!s) { s = strand(); strands.set(ids[i], s); aim(s, [a, b, 0, dashed]); }
+      aim(s, [a, b, whole ? 1 : STUB, dashed]);
       s.path.setAttribute('class', `strand line${first(t)}${!leaves ? '' : stage === OUT ? ' out' : whole && stage !== FIRST ? ' moves' : ''}`);
-      s.title.textContent = `${KINDS[t]} voter: ${!whole ? `votes for ${named[first(t)]}` : leaves ? `moves from ${named[out]} to ${named[second(t)]}` : `stays with ${named[first(t)]}`}`;
+      s.title.textContent = `${KINDS[t]} voter: ${!whole ? `votes for ${named[first(t)]}` : leaves ? `${stopped ? 'would move' : 'moves'} from ${named[out]} to ${named[second(t)]}` : `stays with ${named[first(t)]}`}`;
     });
-    root.setAttribute('aria-label', `Votes by side: ${said.join(', then ')}`);
+    root.setAttribute('aria-label', `Votes by side: ${said.join(stopped ? '. In a second round: ' : ', then ')}`);
   }
   return { root, update };
 }
@@ -116,10 +117,12 @@ function preview({ f, w, out }) {
   return el('p', '', el('b', '', `${wins}: `), why);
 }
 
-// What the diagram shows of a count: the side that is eliminated, and a note if the count stopped before that. After a
-// majority there is no second round, so it shows how one would have gone. The winner is always the same: nobody can catch
+// What the diagram shows of a count: the side that is eliminated, and whether the count stopped before its votes moved. After
+// a majority there is no second round, so it shows how one would have gone. The winner is always the same: nobody can catch
 // up with a majority.
 function secondRound({ f, out }) {
   const gone = out ?? nextOut(f);
-  return { gone, note: out === null && gone >= 0 && f[gone] > 0 ? [el('p', 'hint', `The count stops at a majority. This is how a second round would go, without ${named[gone]}.`)] : [] };
+  return { gone, stopped: out === null && gone >= 0 && f[gone] > 0 };
 }
+// Explains the dashed votes below a text that says who has the majority.
+const dashedNote = (gone, verb) => el('p', 'hint', `The count ${verb} there. The dashed votes show how a second round would go, without ${named[gone]}.`);
