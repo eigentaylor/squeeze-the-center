@@ -163,10 +163,14 @@ button.card:disabled { opacity: .4; }
 .sankey text { fill: var(--text); font-size: 13px; }
 .sankey .winner { font-weight: 700; }
 .sankey .side0 { fill: #a9b1b7; } .sankey .side1 { fill: #d64545; } .sankey .side2 { fill: #8b66d0; }
-.sankey .strand { fill: none; opacity: .4; }
+.sankey .strand { fill: none; opacity: .4; transition: stroke .5s, opacity .5s; }
+.sankey rect, .sankey text { transition: opacity .5s; }
 .sankey .line0 { stroke: #a9b1b7; } .sankey .line1 { stroke: #d64545; } .sankey .line2 { stroke: #8b66d0; }
 .sankey .moves { opacity: 1; }
+.sankey .out { opacity: .15; }
 .sankey .strand:hover { opacity: .8; }
+.sankey .none { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .sankey * { transition: none !important; } }
 #status { font-size: 1.1rem; font-weight: 600; }
 .squeeze { padding: .5rem .8rem; border-left: 4px solid var(--gold); background: #2a2517; }
 

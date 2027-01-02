@@ -128,7 +128,6 @@ function finishCount() {
   }
   render();
 }
-const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Redraws the voters in box, then slides each one from where it was to where it is now, `gap` ms apart.
 function slide(box, redraw, gap) {
   if (lessMotion()) return redraw();
@@ -326,20 +325,27 @@ function count(title) {
   }
   return box;
 }
+// The diagram of the votes stays on the page, so that it can move from one state to the next.
+const flow = makeFlow(), flowTitle = el('h3'), flowText = el('div', 'note'), flowBox = el('div', 'preview', flowTitle, flow.root, flowText), firsts = el('div');
 function renderTally() {
-  const parts = [count(`First choices (${(RULES.N >> 1) + 1} is a majority)`)];
-  if (done) { if (result.quit === undefined) parts.push(el('div', 'preview', el('h3', '', 'Where the votes went'), ...rounds(g.board, result))); }
-  else if (!result && $('preview').checked) parts.push(preview());
-  $('tally').replaceChildren(...parts);
+  firsts.replaceChildren(count(`First choices (${(RULES.N >> 1) + 1} is a majority)`));
+  // Until the count is over, the diagram only shows what has been counted.
+  // After a rebuild nobody counts the votes, so it still shows how they would go.
+  const quit = result?.quit !== undefined, real = !!result && !quit, running = real && (!done || counting()), now = real ? result : countNow(g.board);
+  flowBox.hidden = !real && !$('preview').checked;
+  if (flowBox.hidden) return;
+  const { gone, note } = secondRound(now);
+  flow.update({ board: g.board, ids: g.board.map((t, i) => `${matches}/${log[0].n}/${i}`), line: g.line, out: gone, winner: running ? null : now.w, stage: running ? stage ?? FULL : null });
+  flowTitle.textContent = running ? 'Where the votes go' : real ? 'Where the votes went' : quit ? 'If the votes were counted anyway' : 'If the count were held now';
+  flowText.replaceChildren(...running ? [] : [...real ? [] : [preview(now)], ...note]);
 }
 // The count as it would go with only the voters placed so far.
-function preview() {
-  const { f, w, out } = countNow(g.board), n = g.board.length;
-  const wins = w < 0 ? 'Dead heat' : `${Named[w]} wins`;
+function preview({ f, w, out }) {
+  const n = g.board.length, wins = w < 0 ? 'Dead heat' : `${Named[w]} wins`;
   const why = out === null ? `${f[w]} of ${n} first choices, a majority.` :
     out < 0 ? 'Black and Red tie for fewest, and the Independent beats either one.' :
       `${Named[out]} is eliminated${f[out] ? '' : ' with no votes'}.`;
-  return el('div', 'preview', el('h3', '', 'If the count were held now'), el('p', '', el('b', '', `${wins}: `), why), ...rounds(g.board, { f, w, out }));
+  return el('p', '', el('b', '', `${wins}: `), why);
 }
 function renderHand(yours, legal) {
   const hand = g.hands[YOU], rebuilding = mode === 'rebuild';
@@ -625,5 +631,6 @@ $('lessonclose').onclick = () => $('lesson').close();
 $('lesson').onclick = e => { const b = $('lesson').getBoundingClientRect(); if (e.target === $('lesson') && (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)) $('lesson').close(); };
 $('examples').replaceChildren(lessonButtons([2, 2, 2, 1, 1, 0, 0, 0, 0])[0], lessonButtons([2, 2, 2, 1, 3, 1, 0, 0, 0])[1]);
 $('skip').onclick = finishCount;
+$('tally').append(firsts, flowBox);
 $('replay').onclick = () => showStage(FULL);
 $('key').replaceChildren(...[...LINE, 4].map(t => card(t)));

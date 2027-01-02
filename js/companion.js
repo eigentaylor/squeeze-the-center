@@ -12,7 +12,7 @@ let match = fresh(Math.random() < .5 ? 0 : 1, 7);
 let past = [];
 // The animated count in the helper: the step it is at (see bar.js), or null while you enter votes. counted is set at the end.
 let stage = null, counted = false, timer = 0;
-const bar = makeBar('on');
+const bar = makeBar('on'), flow = makeFlow();
 
 // Whether x is a match that this page saved, and not something broken.
 function valid(x) {
@@ -37,7 +37,6 @@ const button = (cls, run, ...kids) => { const e = el('button', cls, ...kids); e.
 const voters = votes => votes.flatMap((n, kind) => Array(n).fill(kind));
 // Who wins with these votes, as the kind of seat.
 const resultOf = votes => tally(voters(votes), 'royal'), lastStage = () => resultOf(match.votes).out === null ? FIRST : MOVED;
-const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const seatFor = votes => [0, 1, 3, 2][outcome(voters(votes), 'royal', 0)];
 
 function record() {
@@ -151,14 +150,14 @@ function renderCount(votes) {
   $('count').textContent = entering ? 'Start the count' : 'Skip the count';
   $('why').hidden = $('recordhere').hidden = $('replay').hidden = $('edit').hidden = !counted;
   $('recordhere').disabled = match.picked === null;
-  // Draw the diagram once for each count, or its animation would start over with every tap.
-  const key = counted ? votes.join() : '';
-  if (key !== $('why').dataset.votes) {
-    $('why').dataset.votes = key;
-    $('why').replaceChildren(...counted ? [el('h3', '', 'Where the votes went'), ...rounds(board, result), ...explainCount(board, result)] : []);
-  }
+  // The diagram only shows what has been counted, and nothing while you enter votes.
+  const { gone, note } = entering ? {} : secondRound(result);
+  $('flow').hidden = entering;
+  flow.update(entering ? { board: [] } : { board, ids, out: gone, winner: counted ? result.w : null, stage: counted ? null : stage });
+  $('why').replaceChildren(...counted ? [...note, ...explainCount(board, result)] : []);
 }
 $('bar').append(bar.root);
+$('flow').append(flow.root);
 $('record').onclick = record;
 $('recordhere').onclick = () => { record(); scrollTo({ top: 0, behavior: lessMotion() ? 'auto' : 'smooth' }); };
 $('count').onclick = () => stage === null ? startCount() : finishCount();
