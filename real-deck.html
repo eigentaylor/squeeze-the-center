@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<!-- Squeeze the Center. Copyright (C) 2026 eigentaylor.
+     A variant of Squeezed!, copyright (C) 2026 Rob Lanphier (https://electorama.com/2026/squeezed/).
+     SPDX-License-Identifier: AGPL-3.0-or-later. Keep the credit to Rob Lanphier: see README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play with a real deck: Squeeze the Center</title>
+<meta name="description" content="How to play Squeeze the Center in person with a normal deck of cards.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f4f0e6'/%3E%3Ccircle cx='7' cy='21' r='4.5' fill='%23b3262b'/%3E%3Ccircle cx='16' cy='11' r='4.5' fill='%236a45a0'/%3E%3Ccircle cx='25' cy='21' r='4.5' fill='%231d2126'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/deck.css">
+</head>
+<body class="deck">
+<main>
+<header><h1>Play with a real deck</h1><nav><a href="index.html">Play here instead</a></nav></header>
+
+<section>
+  <p>You need <b>2 players</b> and <b>a deck of cards with 2 jokers</b>.</p>
+  <p>One of you is Red and the other is Black. Each district is an election with 9 voters, and the winner gets one seat. <b>Win the most of 7 seats.</b> A third candidate, the Independent, can win seats too.</p>
+  <p><a class="go" href="companion.html">Keep score on your phone</a></p>
+</section>
+
+<section>
+  <h2>1. The cards are voters</h2>
+  <p>Each voter has a first and a second choice.</p>
+  <ul class="voters">
+    <li><span><span class="pc red"><b>2</b>♥︎</span><span class="dash">to</span><span class="pc red"><b>10</b>♦︎</span></span><span class="what"><b>Red</b> Red, then the Independent</span></li>
+    <li><span><span class="pc red"><b>A</b>♥︎</span><span class="pc red"><b>J</b>♦︎</span><span class="pc red"><b>Q</b>♥︎</span><span class="pc red"><b>K</b>♦︎</span></span><span class="what"><b>Center-Red</b> The Independent, then Red</span></li>
+    <li><span><span class="pc blk"><b>A</b>♠︎</span><span class="pc blk"><b>J</b>♣︎</span><span class="pc blk"><b>Q</b>♠︎</span><span class="pc blk"><b>K</b>♣︎</span></span><span class="what"><b>Center-Black</b> The Independent, then Black</span></li>
+    <li><span><span class="pc blk"><b>2</b>♠︎</span><span class="dash">to</span><span class="pc blk"><b>10</b>♣︎</span></span><span class="what"><b>Black</b> Black, then the Independent</span></li>
+  </ul>
+  <p>Nothing else about a card matters: a 2 is as good as a 10. A <b>joker</b> can be any of the four. Choose when you play it, and it stays that way.</p>
+</section>
+
+<section>
+  <h2>2. Set up</h2>
+  <ol>
+    <li>Choose colors. You keep them for the whole match, but your hand will have both colors in it.</li>
+    <li>Shuffle and deal 6 cards each.</li>
+    <li>Turn 1 card face up between you. It’s the district’s first voter. If it’s a joker, turn up another card and shuffle the joker back in.</li>
+    <li>Choose who opens the first district, for example by flipping a coin.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>3. Take turns</h2>
+  <p>The opener takes 1 turn. After that, you take <b>2 turns each</b>, back and forth.</p>
+  <p class="turns"><span>Opener: 1 turn</span> → <span class="alt">Other: 2 turns</span> → <span>Opener: 2 turns</span> → <span class="alt">Other: 2 turns</span> → …</p>
+  <p>On each turn, do one of these:</p>
+  <ul>
+    <li><b>Place</b> a voter from your hand, face up.</li>
+    <li><b>Swap</b> (once per district): discard a card from your hand and draw one.</li>
+    <li><b>Campaign</b> (once per district): change a voter on the table into one next to it on this line:
+      <span class="axis"><span class="red">Red</span> ↔ <span class="red">Center-Red</span> ↔ <span class="blk">Center-Black</span> ↔ <span class="blk">Black</span></span>
+      Cover it with a card of the new kind (or a joker) from your hand, and discard the old card.</li>
+    <li><b>Rebuild the party:</b> give up. Your opponent wins the seat, you discard as many cards as you like, and the district ends.</li>
+  </ul>
+  <p class="tip"><b>Tip:</b> lay the voters in four groups, in the order of that line. It makes counting easy, and shows what each joker is.</p>
+</section>
+
+<section>
+  <h2>4. Count at 9 voters</h2>
+  <p>A joker counts as the voter it was played as.</p>
+  <ol>
+    <li><b>Does anyone have 5 first choices?</b> They win.</li>
+    <li><b>If not, does the Independent have the fewest</b>, or tie for the fewest? They’re out, and their voters go to their second choice. Whichever color has more cards on the table wins.</li>
+    <li><b>Otherwise, the Independent wins.</b></li>
+  </ol>
+  <p>When the Independent wins, they <b>lean</b> to the color with more cards on the table. Record the seat as Center-Red or Center-Black.</p>
+  <div class="example">
+    <h3>Example</h3>
+    <div class="groups">
+      <div><span><span class="pc red"><b>4</b>♥︎</span><span class="pc red"><b>9</b>♦︎</span><span class="pc red"><b>7</b>♥︎</span></span>Red: 3</div>
+      <div><span><span class="pc red"><b>K</b>♥︎</span><span class="pc red"><b>A</b>♦︎</span></span>Independent: 2</div>
+      <div><span><span class="pc blk"><b>2</b>♠︎</span><span class="pc blk"><b>8</b>♣︎</span><span class="pc blk"><b>5</b>♠︎</span><span class="pc blk"><b>10</b>♣︎</span></span>Black: 4</div>
+    </div>
+    <p>Nobody has 5, and the Independent has the fewest. Both of their voters go to Red. That makes 5 red cards against 4 black, so <b>Red wins</b>, even though Black started ahead.</p>
+    <p>If Red’s 7 were a queen, the count would be Red 2, Independent 3, Black 4. Then <b>the Independent wins, leaning Red</b>.</p>
+  </div>
+</section>
+
+<section>
+  <h2>5. Start the next district</h2>
+  <ul>
+    <li>Discard the 9 voters, but <b>keep your hand</b>. Draw back up to 6.</li>
+    <li>Turn up a new first voter. The other player opens this time.</li>
+    <li>You can each swap and campaign once again.</li>
+    <li>If the draw pile runs out, shuffle the discards.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>6. Win the match</h2>
+  <p>After 7 districts, <b>whoever has more seats wins</b>. Seats won by the Independent belong to neither of you, but they break a tie: the color that more of them lean to wins.</p>
+  <p>You can stop early once nobody can catch up. For a shorter or longer match, play 5 or 9 seats.</p>
+  <p><a class="go" href="companion.html">Keep score on your phone</a></p>
+</section>
+
+<footer><p><b>Squeeze the Center</b> © 2026 eigentaylor. A modified version of <a href="https://electorama.com/2026/squeezed/"><i>Squeezed!</i></a> © 2026 Rob Lanphier. <a href="https://github.com/eigentaylor/squeeze-the-center">Source code</a></p></footer>
+</main>
+</body>
+</html>

@@ -3,6 +3,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 vm.runInThisContext(fs.readFileSync(path.join(__dirname,'../js/engine.js'),'utf8'));
 vm.runInThisContext(fs.readFileSync(path.join(__dirname,'../js/bar.js'),'utf8'));
+vm.runInThisContext(fs.readFileSync(path.join(__dirname,'../js/legislature.js'),'utf8'));
 const CFG={N:9,S:1,H:6,K:8,J:2,W:1,C:1,cs:'discard',order:'snake',mode:'turns',tie:'royal'};
 const B=0,RB=1,R=2,RR=3,many=(...pairs)=>pairs.flatMap(([t,n])=>Array(n).fill(t));
 const cards=g=>[...g.deck,...g.phys,...g.hands.flat(),...g.gone.flat(),...g.out].sort().join('');
@@ -249,4 +250,22 @@ test('a friend can only make legal moves',()=>{
     assert.deepEqual(checkMove(g,{rebuild:[0]}),{rebuild:[0]});
     assert.equal(JSON.stringify(g),same);
   });
+});
+// The short way to count with real cards, from real-deck.html: the color with more cards wins a squeeze, and gets the lean.
+test('the real-deck guide counts every full district like the engine',()=>{
+  for(let b=0;b<=9;b++)for(let rb=0;b+rb<=9;rb++)for(let r=0;b+rb+r<=9;r++){
+    const rr=9-b-rb-r,ind=rb+rr,more=r+rr>4?1:0;
+    const seat=b>4?0:r>4?2:ind<5&&ind<=Math.min(b,r)?2*more:2*more+1;
+    assert.equal([0,1,3,2][outcome(many([B,b],[RB,rb],[R,r],[RR,rr]),'royal',0)],seat);
+  }
+});
+test('seats decide who leads the legislature',()=>{
+  assert.equal(seatLeader([],7),-1);
+  assert.equal(seatLeader([R,R,R,R],7),1);
+  assert.equal(seatLeader([B,B,B],7),-1);
+  assert.equal(seatLeader([R,B,RB,RB,RR,RR,RB],7),0); // one seat each, and more Independents lean Black
+  assert.equal(seatLeader([RR,RR,RR,RR,RB],5),1);
+  assert.equal(headline([RR,RR,RR,RB,RB],5,1)[0],'Everyone is an Independent!');
+  assert.equal(headline([R,R,R,R],7,1)[0],'Red controls the legislature');
+  assert.equal(leanText([RR,RR,RB,B]),'2 lean Red, 1 leans Black');
 });

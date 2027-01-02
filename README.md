@@ -6,7 +6,8 @@ A two-player card game about the center squeeze in ranked-choice voting (instant
 
 - **Game:** `index.html`, against an AI or a friend online, with an optional coach
 - **Lab:** `lab.html`, for trying other rules and running simulations
-- **Rules:** [RULES.md](RULES.md), for playing with a real deck
+- **Real deck:** `real-deck.html` explains how to play in person, and `companion.html` keeps score on a phone
+- **Rules:** [RULES.md](RULES.md), the full rules
 
 ## Run it
 
@@ -37,6 +38,9 @@ Choose **Play a friend online**, pick a color, and send the link. To try it alon
 |---|---|
 | `js/engine.js` | Rules, count, AI and coach, shared by the game and the Lab |
 | `js/game.js`, `css/game.css` | The game page |
+| `real-deck.html`, `css/deck.css` | How to play with a real deck |
+| `companion.html`, `js/companion.js` | The table companion: seats, swaps, campaigns and a vote counter for a real-deck match |
+| `js/legislature.js` | The half circle and its headlines, shared by the game and the companion |
 | `js/bar.js`, `css/bar.css` | The vote bar, which shows a district as one strip of votes |
 | `js/motion.js` | Shows each move with flying cards |
 | `css/fleur.woff2` | The ⚜ symbol, drawn for this game as a one-symbol font |

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- Squeeze the Center. Copyright (C) 2026 eigentaylor.
+     A variant of Squeezed!, copyright (C) 2026 Rob Lanphier (https://electorama.com/2026/squeezed/).
+     SPDX-License-Identifier: AGPL-3.0-or-later. Keep the credit to Rob Lanphier: see README.md. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Table companion: Squeeze the Center</title>
+<meta name="description" content="Keep track of the seats, swaps and campaigns while you play Squeeze the Center with a real deck.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f4f0e6'/%3E%3Ccircle cx='7' cy='21' r='4.5' fill='%23b3262b'/%3E%3Ccircle cx='16' cy='11' r='4.5' fill='%236a45a0'/%3E%3Ccircle cx='25' cy='21' r='4.5' fill='%231d2126'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/deck.css">
+</head>
+<body class="deck">
+<main>
+<header><h1>Table companion</h1><nav><a href="real-deck.html">How to play</a></nav></header>
+
+<section id="scores" aria-label="Legislature"></section>
+<div id="ending" aria-live="polite" hidden></div>
+
+<section id="now" aria-labelledby="district">
+  <div class="bar"><h2 id="district"></h2><button id="switch" class="small"></button></div>
+  <div id="used"></div>
+  <h3 id="ask">Who won?</h3>
+  <div id="winners" role="group" aria-labelledby="ask"></div>
+  <button id="record" class="main wide"></button>
+  <details id="helper">
+    <summary>Count the votes for me</summary>
+    <p>Enter the 9 voters on the table. Count a joker as the voter it was played as.</p>
+    <div id="counts"></div>
+    <p id="verdict" role="status"></p>
+    <button id="clear" class="small">Clear</button>
+  </details>
+</section>
+
+<section aria-label="Match">
+  <p id="said" role="status"></p>
+  <div class="actions"><button id="undo"></button><button id="fresh">New match</button>
+    <label>Seats <select id="size"><option>5</option><option>7</option><option>9</option></select></label></div>
+  <p class="hint">The match is saved in this browser, so you can lock your phone or close the page.</p>
+</section>
+
+<footer><p><b>Squeeze the Center</b> © 2026 eigentaylor. A modified version of <a href="https://electorama.com/2026/squeezed/"><i>Squeezed!</i></a> © 2026 Rob Lanphier. <a href="https://github.com/eigentaylor/squeeze-the-center">Source code</a></p></footer>
+</main>
+<script src="js/engine.js"></script>
+<script src="js/bar.js"></script>
+<script src="js/legislature.js"></script>
+<script src="js/companion.js"></script>
+</body>
+</html>

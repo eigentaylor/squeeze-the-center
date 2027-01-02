@@ -7,8 +7,6 @@ const RULES = { N: 9, S: 1, H: 6, K: 8, J: 2, W: 1, C: 1, cs: 'discard', order: 
 const YOU = 0, AI = 1;
 const nameOf = t => t === 4 ? 'joker' : KINDS[t];
 
-const some = (n, word) => `${n || 'no'} ${word}${n === 1 ? '' : 's'}`;
-
 let g, level, matches = 0, done, result;
 // The legislature: how many seats it has, and each one filled so far as {o, squeeze}. o is the outcome from your side (see
 // outcome() in the engine), and squeeze says whether it came from a center squeeze. Once the match is decided, more says
@@ -200,49 +198,17 @@ function render() {
   renderLog();
   coach(yours);
 }
-// The legislature as a half circle: Red from the left and Black from the right, like the voters on the table, with the
-// Independents next to the color they lean to and the empty seats between them. newest is a seat to mark, if any.
-function chamber(list, newest = null) {
-  const svg = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
-  const [you, yours, theirs, they] = [0, 1, 2, 3].map(o => list.filter(x => x.o === o)), youRed = g.color[YOU] === 1;
-  const red = youRed ? [you, yours] : [they, theirs], black = youRed ? [they, theirs] : [you, yours];
-  const row = [...red.flat(), ...Array(size - list.length).fill(null), ...black[1], ...black[0]];
-  const R = 104, X = 130, Y = 122, DOT = Math.min(19, 2.6 * R / (size - 1) / 2 + 1);
-  const root = svg('svg', { viewBox: '0 -12 260 158', class: 'chamber', role: 'img' }, svg('line', { x1: X, x2: X, y1: Y - R - 30, y2: Y - R + 34, class: 'middle' }));
-  row.forEach((seat, i) => {
-    const a = Math.PI * (1 - i / (size - 1)), x = X + R * Math.cos(a), y = Y - R * Math.sin(a), at = { cx: x, cy: y, r: DOT };
-    if (!seat) return root.append(svg('circle', { ...at, class: 'seat empty' }));
-    const c = colorOf(seat.o), own = seat.o === 0 || seat.o === 3;
-    root.append(svg('g', { class: `seat ${own ? 'won' : 'lean'}${c}${seat === newest ? ' newest' : ''}` },
-      svg('title', {}, own ? `${SIDES[c]} seat` : `Independent, leans ${SIDES[c]}`), svg('circle', at),
-      svg('text', { x, y: y + 1, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, SIGN[own ? c : 2])));
-  });
-  const say = (n, text) => n ? [`${text} ${n}`] : [];
-  root.setAttribute('aria-label', [...say(red[0].length, 'Red'), ...say(red[1].length, 'Independents who lean Red'), ...say(black[1].length, 'Independents who lean Black'),
-  ...say(black[0].length, 'Black'), ...say(size - list.length, 'still to come')].join(', '));
-  return root;
-}
-const leanText = s => { const [red, black] = g.color[YOU] === 1 ? [s[1], s[2]] : [s[2], s[1]]; return [red && `${red} ${red === 1 ? 'leans' : 'lean'} Red`, black && `${black} ${black === 1 ? 'leans' : 'lean'} Black`].filter(Boolean).join(', '); };
+// A list of seats in the form that js/legislature.js takes.
+const kindsOf = list => list.map(({ o }) => 2 * colorOf(o) + (o === 1 || o === 2 ? 1 : 0));
 function renderSeats(champ) {
   const s = score(), plate = c => {
     const q = g.color.indexOf(c), n = s[q === YOU ? 0 : 3];
     return el('div', `plate side${c}${champ === q ? ' champ' : ''}`, el('b', '', `${SIDES[c]} ${SIGN[c]}`), el('span', 'seats', String(n)), el('span', 'whose', q === YOU ? 'You' : foe().short));
   };
-  const middle = s[1] + s[2], lines = [el('p', '', middle ? `${some(middle, 'Independent')}: ${leanText(s)}` : `No Independents${played() < size ? ' yet' : ''}`)];
+  const middle = s[1] + s[2], lines = [el('p', '', middle ? `${some(middle, 'Independent')}: ${leanText(kindsOf(seats))}` : `No Independents${played() < size ? ' yet' : ''}`)];
   if (champ >= 0) lines.push(el('p', 'decided', `${champ === YOU ? 'You have' : `${foe().The} has`} won the match`));
   else lines.push(el('p', '', `Most seats wins. ${(size >> 1) + 1} is a majority.`));
-  $('scores').replaceChildren(plate(1), el('div', 'house', chamber(seats, done ? seats.at(-1) : null), ...lines), plate(0));
-}
-// What the final legislature looks like, in a headline and a sentence or two.
-function headline(champ) {
-  const s = score(), [own, other] = champ === YOU ? [s[0], s[3]] : [s[3], s[0]], middle = s[1] + s[2], W = SIDES[g.color[champ]], L = SIDES[g.color[1 - champ]];
-  const counts = `${W} has ${some(own, 'seat')}, ${L} has ${own === other ? 'the same' : other || 'none'}, and there ${middle === 1 ? 'is' : 'are'} ${some(middle, 'Independent')}.`;
-  const tie = own === other ? ` More of the Independents lean ${W}, and that breaks the tie.` : '';
-  if (middle === size) return ['Everyone is an Independent!', `Did you plan this? Nobody lost here: every voter got their first or second choice. If someone has to lead, it's ${W}, because more of the Independents lean that way.`];
-  if (own > size / 2) return [`${W} controls the legislature`, counts];
-  if (played() < size) return [`${W} can't be caught`, `${counts} Even with every seat still to come, ${L} would fall short.`];
-  if (middle > size / 2) return [`The center holds, and ${W} leads`, counts + tie];
-  return [tie ? `The Independents side with ${W}` : `${W} leads a divided legislature`, counts + tie];
+  $('scores').replaceChildren(plate(1), el('div', 'house', drawChamber(kindsOf(seats), size, done ? seats.length - 1 : -1), ...lines), plate(0));
 }
 // The same votes, with each center squeeze won by the Independent, who beat both colors one-on-one.
 function recount(champ) {
@@ -251,12 +217,12 @@ function recount(champ) {
   if (!n) return [title, el('p', '', `${method} With the same votes, it would have filled every seat the same way, because there were no center squeezes.`)];
   const list = seats.map(x => x.squeeze ? { o: x.o ? 2 : 1 } : x), now = winnerOf(list);
   const then = now < 0 ? 'The match would still be open.' : now === champ ? `${SIDES[g.color[champ]]} would still win the match.` : `${SIDES[g.color[now]]} would have won the match!`;
-  return [title, el('p', '', `${method} With the same votes, ${n === 1 ? 'the seat won by a center squeeze goes' : `the ${n} seats won by center squeezes go`} to an Independent instead. ${then}`), chamber(list)];
+  return [title, el('p', '', `${method} With the same votes, ${n === 1 ? 'the seat won by a center squeeze goes' : `the ${n} seats won by center squeezes go`} to an Independent instead. ${then}`), drawChamber(kindsOf(list), size)];
 }
 function renderEnding(champ) {
   $('ending').hidden = !done || !finished();
   if ($('ending').hidden) return;
-  const [head, text] = headline(champ), left = size - played();
+  const [head, text] = headline(kindsOf(seats), size, g.color[champ]), left = size - played();
   $('ending').replaceChildren(el('h2', '', head), el('p', '', el('b', '', champ === YOU ? 'You win the match! ' : `${foe().The} wins the match. `), text),
     ...left ? [el('p', 'hint', `You can still play the last ${left === 1 ? 'seat' : `${left} seats`} for the final tally. It won't change who won.${online ? ' That takes both of you: if either picks Rematch, a new match starts.' : ''}`)] : [], ...recount(champ));
 }
