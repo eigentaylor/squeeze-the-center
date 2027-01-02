@@ -16,12 +16,13 @@
 <main>
 <header>
   <h1>Squeeze the Center: A Ranked-Choice Voting Card Game</h1>
-  <nav><button id="new" hidden>New match</button> <a href="#rules">Rules</a> <a href="real-deck.html" target="_blank" rel="noopener">Play in person</a> <a href="companion.html" target="_blank" rel="noopener">Phone Companion</a> <a href="lab.html">Lab</a> <a href="https://electorama.com/2026/squeezed/">Original by Rob Lanphier</a> <a href="https://github.com/eigentaylor/squeeze-the-center/blob/main/CHANGES.md">What’s different</a></nav>
+  <nav><button id="new" hidden>New match</button> <a href="#rules">Rules</a> <a href="real-deck.html" target="_blank" rel="noopener">Play in person</a> <a href="companion.html" target="_blank" rel="noopener">Phone Companion</a> <a href="lab.html" target="_blank" rel="noopener">Lab</a> <a href="https://electorama.com/2026/squeezed/" target="_blank" rel="noopener">Original by Rob Lanphier</a> <a href="https://github.com/eigentaylor/squeeze-the-center/blob/main/CHANGES.md" target="_blank" rel="noopener">What’s different</a></nav>
 </header>
 
 <section id="start" aria-labelledby="starttitle">
   <h2 id="starttitle">Choose your color</h2>
-  <p>Every district elects one seat in the legislature. Win more seats than <span id="rival">the AI</span>.</p>
+  <p>Every district elects one seat in the legislature using <b>ranked-choice voting</b> (instant runoff voting). Win more seats than <span id="rival">the AI</span>.</p>
+  <p>Voters rank the candidates. If nobody gets more than half of the first choices, the candidate with the fewest is eliminated, and their voters move to their next choice. This is called "<b>ranked-choice voting</b>", which is the commonly used name for "instant runoff voting", but there are <a href="https://en.wikipedia.org/wiki/Ranked_voting" target="_blank" rel="noopener">other ways to count ranked votes</a>.</p>
   <div id="colors"></div>
   <div class="settings">
     <label>Legislature <select id="size"><option value="5">5 seats</option><option value="7" selected>7 seats</option><option value="9">9 seats</option></select></label>
