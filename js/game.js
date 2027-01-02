@@ -339,25 +339,20 @@ function count(title) {
 }
 // The diagram of the votes stays on the page, so that it can move from one state to the next.
 const flow = makeFlow(), flowTitle = el('h3'), flowText = el('div', 'note'), flowBox = el('div', 'preview', flowTitle, flow.root, flowText), firsts = el('div');
+// Whether the count builds the diagram up from the first round. It does in a replay, and if the diagram wasn't on the page
+// before the count. Otherwise the diagram already shows how the count ends, and each step highlights its part.
+let building = true;
 function renderTally() {
   firsts.replaceChildren(count(`First choices (${(RULES.N >> 1) + 1} is a majority)`));
-  // Until the count is over, the diagram only shows what has been counted.
   // After a rebuild nobody counts the votes, so it still shows how they would go.
   const quit = result?.quit !== undefined, real = !!result && !quit, running = real && (!done || counting()), now = real ? result : countNow(g.board);
   flowBox.hidden = !real && !$('preview').checked;
+  if (!real) building = flowBox.hidden;
   if (flowBox.hidden) return;
   const { gone, note } = secondRound(now);
-  flow.update({ board: g.board, ids: g.board.map((t, i) => `${matches}/${log[0].n}/${i}`), line: g.line, out: gone, winner: running ? null : now.w, stage: running ? stage ?? FULL : null });
+  flow.update({ board: g.board, ids: g.board.map((t, i) => `${matches}/${log[0].n}/${i}`), line: g.line, out: gone, winner: running ? null : now.w, stage: running ? stage ?? FULL : null, grow: building });
   flowTitle.textContent = running ? 'Where the votes go' : real ? 'Where the votes went' : quit ? 'If the votes were counted anyway' : 'If the count were held now';
   flowText.replaceChildren(...running ? [] : [...real ? [] : [preview(now)], ...note]);
-}
-// The count as it would go with only the voters placed so far.
-function preview({ f, w, out }) {
-  const n = g.board.length, wins = w < 0 ? 'Dead heat' : `${Named[w]} wins`;
-  const why = out === null ? `${f[w]} of ${n} first choices, a majority.` :
-    out < 0 ? 'Black and Red tie for fewest, and the Independent beats either one.' :
-      `${Named[out]} is eliminated${f[out] ? '' : ' with no votes'}.`;
-  return el('p', '', el('b', '', `${wins}: `), why);
 }
 function renderHand(yours, legal) {
   const hand = g.hands[YOU], rebuilding = mode === 'rebuild';
@@ -644,5 +639,5 @@ $('lesson').onclick = e => { const b = $('lesson').getBoundingClientRect(); if (
 $('examples').replaceChildren(lessonButtons([2, 2, 2, 1, 1, 0, 0, 0, 0])[0], lessonButtons([2, 2, 2, 1, 3, 1, 0, 0, 0])[1]);
 $('skip').onclick = finishCount;
 $('tally').append(firsts, flowBox);
-$('replay').onclick = () => showStage(FULL);
+$('replay').onclick = () => { building = true; showStage(FULL); };
 $('key').replaceChildren(...[...LINE, 4].map(t => card(t)));

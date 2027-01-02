@@ -59,13 +59,16 @@
 .tallyrow .what { text-align: left; line-height: 1.25; }
 .tallyrow .what span { display: block; color: var(--dim); font-size: .85rem; }
 .tallyrow .num { font-size: 1.3rem; }
-.deck #verdict { margin: .6rem 0; font-size: 1.05rem; font-weight: 600; }
-/* Room for two lines during the count, so that the bar and the diagram stay in place. */
-#entry[hidden] + #verdict { min-height: 3em; }
+/* Room for two lines, so that the diagram stays in place. */
+.sofar { display: flex; align-items: start; gap: .6rem; margin-top: .8rem; }
+.deck #verdict { flex: 1; min-height: 3em; margin: 0; font-size: 1.05rem; font-weight: 600; }
 #helper .wide, #why { margin-top: .7rem; }
 #helper .actions { margin-top: .6rem; }
 #helper .caption { display: none; }
-#flow .sankey { margin: .6rem auto 0; }
+#why p { margin: .4rem 0; }
+/* The page keeps the diagram in place by itself when the count starts. */
+body.deck { overflow-anchor: none; }
+#flow .sankey { margin: 0 auto .8rem; }
 .step { height: 2.9rem; padding: 0; font-size: 1.4rem; line-height: 1; }
 /* Quick taps shouldn't zoom the page. */
 .deck button { touch-action: manipulation; }

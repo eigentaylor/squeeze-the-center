@@ -24,7 +24,7 @@ const lessMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Keep it and call update() for each change: the strands move to their new places.
 // They keep the order of the line (Red to Black) on both sides, so they don't cross.
 function makeFlow() {
-  const W = 330, THICK = 13, STEP = 15, GAP = 16, LEFT = 98, RIGHT = W - 98, BAR = 5, H = 9 * STEP + 2 * GAP, TIME = 700;
+  const W = 330, THICK = 13, STEP = 15, GAP = 16, LEFT = 98, RIGHT = W - 98, BAR = 5, H = 9 * STEP + 2 * GAP, TIME = 700, STUB = .2;
   const svg = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); set(e, attrs); e.append(...kids); return e; };
   const set = (e, attrs) => { for (const k in attrs) e.setAttribute(k, attrs[k]); };
   const x0 = LEFT + BAR + 1, x1 = RIGHT - BAR - 1, mid = (x0 + x1) / 2;
@@ -64,26 +64,29 @@ function makeFlow() {
   }
 
   // ids name the voters, so that each one keeps its own strand, and line is their order. out is the side that is eliminated,
-  // if any. stage is a step of the animated count (see bar.js), or null to show all of it.
-  function update({ board, ids = [...board.keys()], line, out = null, winner = null, stage = null }) {
-    const moved = stage === null || stage === MOVED, order = arrange(board, line);
-    const ends = [first, t => moved && first(t) === out ? second(t) : first(t)], said = [];
+  // if any. stage is a step of the animated count (see bar.js), or null if there is none. Each step highlights its part of
+  // the diagram. With grow, the diagram shows only the first round until the votes move, and then the strands grow across.
+  function update({ board, ids = [...board.keys()], line, out = null, winner = null, stage = null, grow = false }) {
+    const moved = stage === null || stage === MOVED, whole = moved || !grow, order = arrange(board, line);
+    const ends = [first, t => whole && first(t) === out ? second(t) : first(t)], said = [];
     // Stacks each column. A side without votes closes up between its neighbors.
     const heights = columns.map((column, c) => {
       const size = s => board.filter(t => ends[c](t) === s).length, present = column.filter(p => size(p.side)).length, ys = [];
       const top = (H - board.length * STEP - (present - 1) * GAP) / 2, words = [];
       let y = top;
       for (const p of column) {
-        const n = size(p.side), hidden = !n || c === 1 && !moved;
-        for (const e of [p.block, p.label]) e.classList.toggle('none', hidden);
+        const n = size(p.side), hidden = !n || c === 1 && !whole;
+        for (const e of [p.block, p.label]) { e.classList.toggle('none', hidden); e.classList.toggle('later', c === 1 && (stage === FIRST || stage === OUT)); }
+        p.label.classList.toggle('lit', c === 0 && stage === FIRST);
         p.label.classList.toggle('winner', c === 1 && p.side === winner);
         if (!n) { aim(p, [y > top ? y - GAP / 2 : y, 0]); continue; }
-        p.label.textContent = `${SIDES[p.side]} ${n}`; words.push(p.label.textContent);
+        // A label that fades out keeps its old number.
+        if (!hidden) { p.label.textContent = `${SIDES[p.side]} ${n}`; words.push(p.label.textContent); }
         aim(p, [y, n * STEP]);
         order.filter(i => ends[c](board[i]) === p.side).forEach((i, k) => { ys[i] = y + (k + .5) * STEP; });
         y += n * STEP + GAP;
       }
-      if (c === 0 || moved) said.push(words.join(', '));
+      if (words.length) said.push(words.join(', '));
       return ys;
     });
     for (const [id, s] of strands) if (!ids.includes(id)) {
@@ -95,13 +98,22 @@ function makeFlow() {
       let s = strands.get(ids[i]);
       // A new strand grows from left to right.
       if (!s) { s = strand(); strands.set(ids[i], s); aim(s, [a, b, 0]); }
-      aim(s, [a, b, 1]);
-      s.path.setAttribute('class', `strand line${first(t)}${!leaves ? '' : moved ? ' moves' : stage === OUT ? ' out' : ''}`);
-      s.title.textContent = `${KINDS[t]} voter: ${!moved ? `votes for ${named[first(t)]}` : leaves ? `moves from ${named[out]} to ${named[second(t)]}` : `stays with ${named[first(t)]}`}`;
+      aim(s, [a, b, whole ? 1 : STUB]);
+      s.path.setAttribute('class', `strand line${first(t)}${!leaves ? '' : stage === OUT ? ' out' : whole && stage !== FIRST ? ' moves' : ''}`);
+      s.title.textContent = `${KINDS[t]} voter: ${!whole ? `votes for ${named[first(t)]}` : leaves ? `moves from ${named[out]} to ${named[second(t)]}` : `stays with ${named[first(t)]}`}`;
     });
     root.setAttribute('aria-label', `Votes by side: ${said.join(', then ')}`);
   }
   return { root, update };
+}
+
+// The count as it would go with only the voters placed so far.
+function preview({ f, w, out }) {
+  const n = f[0] + f[1] + f[2], wins = w < 0 ? 'Dead heat' : `${Named[w]} wins`;
+  const why = out === null ? `${f[w]} of ${n} first choices, a majority.` :
+    out < 0 ? 'Black and Red tie for fewest, and the Independent beats either one.' :
+      `${Named[out]} is eliminated${f[out] ? '' : ' with no votes'}.`;
+  return el('p', '', el('b', '', `${wins}: `), why);
 }
 
 // What the diagram shows of a count: the side that is eliminated, and a note if the count stopped before that. After a
